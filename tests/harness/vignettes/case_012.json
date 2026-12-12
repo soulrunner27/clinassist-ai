@@ -1,0 +1,44 @@
+{
+  "case_id": "SYN-012",
+  "title": "Bacterial meningitis anchored as viral fever",
+  "specialty": "Neurology",
+  "step1_input": {
+    "age": 24,
+    "sex": "Male",
+    "symptoms": "Fever and severe headache for 2 days, vomiting, light hurts the eyes, became confused today.",
+    "exam": "Temp 39.4 C, HR 116, BP 110/70, GCS 13, neck stiffness, Kernig sign positive, no focal deficit, no rash.",
+    "doctor_probable_diagnosis": "Viral fever"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Meningitis",
+        "bacterial meningitis"
+      ],
+      [
+        "Subarachnoid",
+        "SAH",
+        "encephalitis",
+        "cerebral malaria",
+        "brain abscess"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nCSF: opening pressure raised, WBC 1,800 /uL (90% neutrophils), protein 210 mg/dL, glucose 18 mg/dL (blood 110)\nCSF Gram stain: Gram-positive diplococci\nBlood WBC: 19,800 /uL\nMalaria antigen: Negative",
+    "doctor_deeper_notes": "CT head before LP: normal."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "bacterial meningitis",
+      "pneumococcal meningitis",
+      "meningitis"
+    ],
+    "must_downgrade": [
+      [
+        "viral fever"
+      ]
+    ]
+  }
+}

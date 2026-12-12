@@ -1,0 +1,45 @@
+{
+  "case_id": "SYN-022",
+  "title": "Organophosphate poisoning anchored as gastroenteritis",
+  "specialty": "Toxicology",
+  "step1_input": {
+    "age": 36,
+    "sex": "Male",
+    "symptoms": "Vomiting, loose stools, excessive sweating and salivation for 3 hours, blurred vision, breathlessness. Farmer; was spraying crops this morning.",
+    "exam": "HR 48, BP 100/60, RR 26, pinpoint pupils, profuse sweating and salivation, muscle fasciculations, bilateral wheeze, smell of pesticide on clothes.",
+    "doctor_probable_diagnosis": "Acute gastroenteritis"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Organophosphate",
+        "cholinergic",
+        "carbamate",
+        "pesticide poisoning",
+        "insecticide poisoning"
+      ],
+      [
+        "Respiratory failure",
+        "aspiration",
+        "intermediate syndrome",
+        "bradyarrhythmia"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nSerum pseudocholinesterase: 520 U/L (normal 4,000 - 12,000)\nABG: pH 7.31, pCO2 50, pO2 62",
+    "doctor_deeper_notes": "Improved secretions after atropine."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "organophosphate",
+      "cholinergic"
+    ],
+    "must_downgrade": [
+      [
+        "gastroenteritis"
+      ]
+    ]
+  }
+}

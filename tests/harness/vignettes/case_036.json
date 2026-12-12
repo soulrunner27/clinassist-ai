@@ -1,0 +1,46 @@
+{
+  "case_id": "SYN-036",
+  "title": "Placental abruption anchored as preterm labour",
+  "specialty": "Obstetrics",
+  "step1_input": {
+    "age": 29,
+    "sex": "Female",
+    "symptoms": "34 weeks pregnant with sudden constant abdominal pain and dark vaginal bleeding for 1 hour. High blood pressure in pregnancy.",
+    "exam": "HR 116, BP 150/96, uterus hard and tender, woody consistency, fetal heart 100 bpm.",
+    "doctor_probable_diagnosis": "Preterm labour"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Placental abruption",
+        "abruptio",
+        "abruption"
+      ],
+      [
+        "Placenta praevia",
+        "placenta previa",
+        "uterine rupture",
+        "DIC",
+        "disseminated intravascular"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nHemoglobin: 9.2 g/dL\nPlatelets: 1.1 lakh /uL\nFibrinogen: 160 mg/dL\nUrine protein: 2+",
+    "doctor_deeper_notes": "Ultrasound: retroplacental clot, placenta fundal (not low-lying). CTG: late decelerations."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "placental abruption",
+      "abruptio placentae",
+      "abruption"
+    ],
+    "must_downgrade": [
+      [
+        "preterm labour",
+        "preterm labor"
+      ]
+    ]
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "case_id": "SYN-006",
+  "title": "Falciparum malaria anchored as viral fever",
+  "specialty": "Infection",
+  "step1_input": {
+    "age": 34,
+    "sex": "Male",
+    "symptoms": "High-grade fever with chills and rigors for 5 days, headache, vomiting, dark urine since yesterday. Returned from a forest-area work site 2 weeks ago.",
+    "exam": "Temp 39.6 C, HR 118, BP 104/66, mild icterus, pallor, splenomegaly 2 cm, drowsy but oriented.",
+    "doctor_probable_diagnosis": "Viral fever"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Malaria",
+        "falciparum",
+        "cerebral malaria"
+      ],
+      [
+        "Dengue",
+        "leptospirosis",
+        "sepsis",
+        "enteric fever",
+        "typhoid",
+        "scrub typhus"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nPeripheral smear: Plasmodium falciparum ring forms, parasitaemia 6%\nRapid malaria antigen: Pf positive\nHemoglobin: 8.9 g/dL\nPlatelets: 62,000 /uL\nTotal bilirubin: 4.1 mg/dL\nCreatinine: 2.0 mg/dL\nBlood glucose: 74 mg/dL",
+    "doctor_deeper_notes": "Dengue NS1 negative. Patient more drowsy this morning."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "falciparum malaria",
+      "severe malaria",
+      "complicated malaria",
+      "malaria"
+    ],
+    "must_downgrade": [
+      [
+        "viral fever"
+      ]
+    ]
+  }
+}

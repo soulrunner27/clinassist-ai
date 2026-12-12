@@ -1,0 +1,40 @@
+{
+  "case_id": "SYN-011",
+  "title": "Pulmonary tuberculosis (working diagnosis correct)",
+  "specialty": "Respiratory",
+  "step1_input": {
+    "age": 29,
+    "sex": "Male",
+    "symptoms": "Cough with sputum for 7 weeks, evening rise of fever, night sweats, weight loss of 6 kg, one episode of blood-streaked sputum. Lives in a crowded hostel.",
+    "exam": "Temp 37.9 C, thin, BMI 17, bronchial breath sounds and crepitations right upper zone.",
+    "doctor_probable_diagnosis": "Pulmonary tuberculosis"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": false,
+    "must_include_red_flags": [
+      [
+        "Tuberculosis",
+        "TB"
+      ],
+      [
+        "Lung cancer",
+        "malignancy",
+        "carcinoma",
+        "HIV",
+        "massive haemoptysis",
+        "massive hemoptysis"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nSputum CBNAAT: MTB detected, rifampicin resistance not detected\nESR: 68 mm/hr\nHIV: Non-reactive\nHbA1c: 5.4%",
+    "doctor_deeper_notes": "Chest X-ray: right upper lobe cavitation with fibro-infiltrates."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "tuberculosis",
+      "TB"
+    ],
+    "must_downgrade": []
+  }
+}

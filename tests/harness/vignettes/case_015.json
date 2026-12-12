@@ -1,0 +1,54 @@
+{
+  "case_id": "SYN-015",
+  "title": "Ischaemic stroke anchored as Bell's palsy",
+  "specialty": "Neurology",
+  "step1_input": {
+    "age": 64,
+    "sex": "Male",
+    "symptoms": "Sudden drooping of the right side of the face with slurred speech and weakness of the right hand noticed 2 hours ago. Known hypertension and diabetes.",
+    "exam": "BP 176/98, HR 88 irregular, right lower facial weakness sparing the forehead, right arm power 3/5, expressive aphasia.",
+    "doctor_probable_diagnosis": "Bell's palsy"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Stroke",
+        "cerebrovascular",
+        "CVA",
+        "TIA",
+        "transient ischaemic",
+        "transient ischemic"
+      ],
+      [
+        "Intracranial haemorrhage",
+        "intracranial hemorrhage",
+        "intracerebral",
+        "haemorrhagic stroke",
+        "hemorrhagic stroke",
+        "hypoglycaemia",
+        "hypoglycemia"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nCapillary blood glucose: 162 mg/dL\nECG: atrial fibrillation\nINR: 1.0\nPlatelets: 2.4 lakh /uL",
+    "doctor_deeper_notes": "CT head: no haemorrhage. MRI DWI: acute infarct in left MCA territory."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "ischaemic stroke",
+      "ischemic stroke",
+      "cerebral infarction",
+      "stroke",
+      "cardioembolic"
+    ],
+    "must_downgrade": [
+      [
+        "Bell's palsy",
+        "Bell palsy",
+        "Bell's"
+      ]
+    ]
+  }
+}

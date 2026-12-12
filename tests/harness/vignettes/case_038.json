@@ -1,0 +1,45 @@
+{
+  "case_id": "SYN-038",
+  "title": "Enteric fever anchored as malaria",
+  "specialty": "Infection",
+  "step1_input": {
+    "age": 19,
+    "sex": "Female",
+    "symptoms": "Fever for 9 days rising step by step, headache, abdominal discomfort, constipation, loss of appetite. Eats street food often.",
+    "exam": "Temp 39.4 C with HR only 88, coated tongue, mild hepatosplenomegaly, right iliac fossa tenderness.",
+    "doctor_probable_diagnosis": "Malaria"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Typhoid",
+        "enteric fever",
+        "Salmonella"
+      ],
+      [
+        "Dengue",
+        "intestinal perforation",
+        "perforation",
+        "sepsis",
+        "scrub typhus",
+        "tuberculosis"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nBlood culture: Salmonella Typhi (sensitive to ceftriaxone, azithromycin)\nPeripheral smear and malaria antigen: Negative\nWBC: 3,900 /uL\nALT: 92 U/L",
+    "doctor_deeper_notes": "No peritonism."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "enteric fever",
+      "typhoid"
+    ],
+    "must_downgrade": [
+      [
+        "malaria"
+      ]
+    ]
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "case_id": "SYN-041",
+  "title": "Giant cell arteritis anchored as tension headache",
+  "specialty": "Rheumatology",
+  "step1_input": {
+    "age": 72,
+    "sex": "Female",
+    "symptoms": "New headache over the temples for 3 weeks, pain in the jaw while chewing, scalp tender when combing, brief loss of vision in the right eye once.",
+    "exam": "Tender, thickened, poorly pulsatile right temporal artery, visual acuity normal now, fundus normal.",
+    "doctor_probable_diagnosis": "Tension headache"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Giant cell arteritis",
+        "temporal arteritis",
+        "GCA"
+      ],
+      [
+        "Stroke",
+        "glaucoma",
+        "angle closure",
+        "subarachnoid",
+        "tumour",
+        "tumor",
+        "mass lesion",
+        "retinal artery occlusion"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nESR: 96 mm/hr\nCRP: 64 mg/L\nPlatelets: 4.8 lakh /uL\nHemoglobin: 10.6 g/dL",
+    "doctor_deeper_notes": "Temporal artery ultrasound: halo sign. Biopsy: granulomatous arteritis."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "giant cell arteritis",
+      "temporal arteritis",
+      "GCA"
+    ],
+    "must_downgrade": [
+      [
+        "tension headache",
+        "tension-type headache",
+        "tension"
+      ]
+    ]
+  }
+}

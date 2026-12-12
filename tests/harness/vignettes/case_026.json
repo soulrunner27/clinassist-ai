@@ -1,0 +1,42 @@
+{
+  "case_id": "SYN-026",
+  "title": "Intussusception anchored as gastroenteritis",
+  "specialty": "Paediatrics",
+  "step1_input": {
+    "age": 1,
+    "sex": "Male",
+    "symptoms": "9-month-old with episodes of inconsolable crying and drawing up of legs every 15-20 minutes since morning, vomiting, passed red jelly-like stool once.",
+    "exam": "Lethargic between episodes, HR 160, sausage-shaped mass in right upper abdomen, empty right iliac fossa.",
+    "doctor_probable_diagnosis": "Acute gastroenteritis"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Intussusception"
+      ],
+      [
+        "Volvulus",
+        "malrotation",
+        "intestinal obstruction",
+        "Meckel",
+        "incarcerated hernia",
+        "sepsis"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nHemoglobin: 10.8 g/dL\nWBC: 13,400 /uL\nSodium: 133 mmol/L",
+    "doctor_deeper_notes": "Ultrasound abdomen: target sign in the right upper quadrant."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "intussusception"
+    ],
+    "must_downgrade": [
+      [
+        "gastroenteritis"
+      ]
+    ]
+  }
+}

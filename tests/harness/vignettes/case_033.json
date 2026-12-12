@@ -1,0 +1,47 @@
+{
+  "case_id": "SYN-033",
+  "title": "Multiple myeloma anchored as lumbar spondylosis",
+  "specialty": "Haematology",
+  "step1_input": {
+    "age": 66,
+    "sex": "Male",
+    "symptoms": "Back pain for 3 months, worse at night, tiredness, increased thirst, constipation, two chest infections this year.",
+    "exam": "Pallor, tenderness over L2 and ribs, no neurological deficit.",
+    "doctor_probable_diagnosis": "Lumbar spondylosis"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Myeloma",
+        "malignancy",
+        "metastatic",
+        "metastases",
+        "cancer"
+      ],
+      [
+        "Spinal cord compression",
+        "pathological fracture",
+        "vertebral fracture",
+        "hypercalcaemia",
+        "hypercalcemia",
+        "renal failure"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nHemoglobin: 8.6 g/dL\nESR: 112 mm/hr\nCalcium: 12.4 mg/dL\nCreatinine: 2.3 mg/dL\nTotal protein 9.1 g/dL, albumin 3.0 g/dL\nSerum protein electrophoresis: M-band 3.8 g/dL\nUrine Bence-Jones protein: Positive",
+    "doctor_deeper_notes": "Skeletal survey: multiple lytic lesions in skull and ribs, L2 compression fracture."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "multiple myeloma",
+      "myeloma"
+    ],
+    "must_downgrade": [
+      [
+        "spondylosis"
+      ]
+    ]
+  }
+}

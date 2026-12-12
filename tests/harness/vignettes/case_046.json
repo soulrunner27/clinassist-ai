@@ -1,0 +1,43 @@
+{
+  "case_id": "SYN-046",
+  "title": "Foreign body aspiration anchored as asthma",
+  "specialty": "Paediatrics",
+  "step1_input": {
+    "age": 2,
+    "sex": "Male",
+    "symptoms": "2-year-old had a sudden choking and coughing episode while eating peanuts yesterday, now noisy breathing and cough. No previous wheeze.",
+    "exam": "RR 40, SpO2 94%, reduced air entry and monophonic wheeze over the right lung only, no fever.",
+    "doctor_probable_diagnosis": "Bronchial asthma"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Foreign body"
+      ],
+      [
+        "Pneumothorax",
+        "anaphylaxis",
+        "croup",
+        "epiglottitis",
+        "pneumonia"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nWBC: 9,600 /uL",
+    "doctor_deeper_notes": "Chest X-ray: right-sided hyperinflation on expiratory film with mediastinal shift. Rigid bronchoscopy: peanut in right main bronchus."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "foreign body aspiration",
+      "foreign body",
+      "inhaled foreign body"
+    ],
+    "must_downgrade": [
+      [
+        "asthma"
+      ]
+    ]
+  }
+}

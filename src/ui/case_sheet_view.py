@@ -29,16 +29,27 @@ from src.core.case_sheet import (
 )
 from src.core.scores import AVPU_VALUES, O2_VALUES, news2, qsofa
 from src.ui.autocomplete import attach
-from src.ui.keyboard import enable_editable_keys, reveal_on_focus
+from src.ui.feedback import tooltip
+from src.ui.keyboard import enable_editable_keys, enable_shorthand, reveal_on_focus
 from src.ui.theme import ThemeConfig as T
 from src.ui.widgets import TabStrip, append_phrase, chip_grid, field_label
 
 SuggestFn = Callable[[str, str], list[str]]
 
-TAB_COMPLAINTS = "1 · Complaints"
-TAB_HISTORY = "2 · History"
-TAB_VITALS = "3 · Vitals & General"
-TAB_SYSTEMIC = "4 · Systemic Exam"
+TAB_COMPLAINTS = "1 · Complaints & Vitals"
+TAB_HISTORY = "2 · History (optional)"
+TAB_SYSTEMIC = "3 · Examination (optional)"
+TAB_VITALS = TAB_COMPLAINTS  # vitals now live on the first tab (kept for compatibility)
+TAB_HELP = {
+    TAB_COMPLAINTS: "The essentials: complaints, vitals and early-warning scores. "
+                    "Often this tab + the working diagnosis is enough.",
+    TAB_HISTORY: "Past, family, personal, allergy and obstetric history — only if relevant.",
+    TAB_SYSTEMIC: "General signs, CVS/RS/Abdomen/CNS and local examination — "
+                  "one-click 'Normal' buttons available.",
+}
+DICTATION_TIP = ("Tip: press  ⊞ Win + H  to dictate by voice (built into Windows). "
+                 "Shorthand like c/o, h/o, k/c/o, sob, cp, n/v, b/l, abd, htn, x3d "
+                 "expands automatically.")
 
 VITAL_PLACEHOLDERS = {"temp": "e.g. 102", "pulse": "e.g. 130", "bp": "120/80", "rr": "e.g. 18",
                       "spo2": "e.g. 99", "rbs": "mg/dL", "weight": "kg"}
@@ -71,10 +82,15 @@ class CaseSheetForm(ctk.CTkFrame):
 
         self.tabs = TabStrip(self)
         self.tabs.grid(row=0, column=0, sticky="ew")
-        self._build_complaints(self.tabs.add(TAB_COMPLAINTS))
+        first = self.tabs.add(TAB_COMPLAINTS)
+        self._build_complaints(first)
+        self._build_vitals(first, row0=6)
         self._build_history(self.tabs.add(TAB_HISTORY))
-        self._build_vitals(self.tabs.add(TAB_VITALS))
-        self._build_systemic(self.tabs.add(TAB_SYSTEMIC))
+        exam = self.tabs.add(TAB_SYSTEMIC)
+        self._build_signs(exam)
+        self._build_systemic(exam, row0=3)
+        for name, text in TAB_HELP.items():
+            tooltip(self.tabs.buttons[name], text)
         self.tabs.on_change = lambda _n: self.refresh_marks()  # only once all tabs exist
 
         dx = ctk.CTkFrame(self, fg_color="transparent")
@@ -89,6 +105,7 @@ class CaseSheetForm(ctk.CTkFrame):
     def _textbox(self, master: Any, key: str, height: int = 70) -> ctk.CTkTextbox:
         box = ctk.CTkTextbox(master, height=height, wrap="word", **T.input_kwargs())
         enable_editable_keys(box)
+        enable_shorthand(box)
         attach(box, key, self.suggest)
         box._textbox.bind("<KeyRelease>", lambda _e: self._mark_soon(), add="+")  # noqa: SLF001
         self.texts[key] = box
@@ -96,6 +113,7 @@ class CaseSheetForm(ctk.CTkFrame):
 
     def _entry(self, master: Any, key: str, placeholder: str = "") -> ctk.CTkEntry:
         entry = ctk.CTkEntry(master, placeholder_text=placeholder, **T.input_kwargs())
+        enable_shorthand(entry)
         attach(entry, key, self.suggest)
         reveal_on_focus(entry)
         entry.bind("<KeyRelease>", lambda _e: self._mark_soon(), add="+")
@@ -105,15 +123,16 @@ class CaseSheetForm(ctk.CTkFrame):
     def _build_complaints(self, tab: ctk.CTkFrame) -> None:
         field_label(tab, "1. Chief complaints / O.D.P. — type a few letters for past entries "
                          "(↓ to choose, Enter/Tab to accept)").grid(row=0, column=0, sticky="w")
-        box = self._textbox(tab, "chief_complaints", height=110)
+        box = self._textbox(tab, "chief_complaints", height=90)
         box.grid(row=1, column=0, sticky="ew")
-        field_label(tab, "Quick add complaint").grid(row=2, column=0, sticky="w", pady=(8, 0))
+        tooltip(box, "Type freely or click the buttons below. Past phrases are suggested as "
+                     "you type. Win+H = voice typing.")
+        ctk.CTkLabel(tab, text=DICTATION_TIP, font=T.font_caption(), anchor="w",
+                     text_color=T.color("accent")).grid(row=2, column=0, sticky="w")
         chip_grid(tab, COMMON_COMPLAINTS, lambda v: self._append("chief_complaints", v),
-                  columns=6).grid(row=3, column=0, sticky="ew")
-        field_label(tab, "Add duration to the last complaint").grid(row=4, column=0, sticky="w",
-                                                                   pady=(6, 0))
+                  columns=5).grid(row=3, column=0, sticky="ew", pady=(4, 0))
         chip_grid(tab, DURATIONS, lambda v: self._append("chief_complaints", v),
-                  columns=8).grid(row=5, column=0, sticky="ew")
+                  columns=8).grid(row=4, column=0, sticky="ew")
 
     def _build_history(self, tab: ctk.CTkFrame) -> None:
         tab.grid_columnconfigure((0, 1), weight=1)
@@ -159,16 +178,16 @@ class CaseSheetForm(ctk.CTkFrame):
         self._entry(tab, "obs_gyn", "e.g. LMP 7 weeks ago, G2P1L1").grid(
             row=8, column=0, columnspan=2, sticky="ew")
 
-    def _build_vitals(self, tab: ctk.CTkFrame) -> None:
-        field_label(tab, "7. General examination — vitals (abnormal values are flagged)").grid(
-            row=0, column=0, sticky="w")
+    def _build_vitals(self, tab: ctk.CTkFrame, row0: int = 0) -> None:
+        field_label(tab, "7. Vitals — abnormal values are flagged; NEWS2 / qSOFA are "
+                         "calculated for you").grid(row=row0, column=0, sticky="w", pady=(12, 0))
         grid = ctk.CTkFrame(tab, fg_color="transparent")
-        grid.grid(row=1, column=0, sticky="ew")
+        grid.grid(row=row0 + 1, column=0, sticky="ew")
         for i, (key, label, unit, _rng) in enumerate(VITALS):
-            r, c = divmod(i, 4)
+            r, c = divmod(i, 7 if len(VITALS) <= 7 else 4)
             grid.grid_columnconfigure(c, weight=1, uniform="vitals")
             cell = ctk.CTkFrame(grid, fg_color="transparent")
-            cell.grid(row=r, column=c, sticky="ew", padx=(0, 12), pady=4)
+            cell.grid(row=r, column=c, sticky="ew", padx=(0, 8), pady=4)
             cell.grid_columnconfigure(0, weight=1)
             ctk.CTkLabel(cell, text=f"{label} ({unit})", font=T.font_caption(), anchor="w",
                          text_color=T.color("text_muted")).grid(row=0, column=0, sticky="w")
@@ -183,7 +202,7 @@ class CaseSheetForm(ctk.CTkFrame):
             self.vitals[key], self.vital_flags[key] = entry, flag
 
         extra = ctk.CTkFrame(tab, fg_color="transparent")
-        extra.grid(row=2, column=0, sticky="ew", pady=(6, 0))
+        extra.grid(row=row0 + 2, column=0, sticky="ew", pady=(6, 0))
         for col, (key, label, values) in enumerate((
                 ("avpu", "Consciousness (AVPU)", AVPU_VALUES),
                 ("o2", "Breathing", O2_VALUES))):
@@ -195,18 +214,23 @@ class CaseSheetForm(ctk.CTkFrame):
         self.score_label = ctk.CTkLabel(tab, text="", font=T.font_body_bold(), anchor="w",
                                         justify="left", wraplength=900,
                                         text_color=T.color("text_muted"))
-        self.score_label.grid(row=3, column=0, sticky="ew", pady=(8, 0))
+        self.score_label.grid(row=row0 + 3, column=0, sticky="ew", pady=(8, 0))
+        tooltip(self.score_label, "NEWS2 (Royal College of Physicians) and qSOFA (Sepsis-3) "
+                                  "are calculated automatically. Missing vitals give a "
+                                  "minimum score, never false reassurance.")
 
+    def _build_signs(self, tab: ctk.CTkFrame) -> None:
         head = ctk.CTkFrame(tab, fg_color="transparent")
-        head.grid(row=4, column=0, sticky="ew", pady=(12, 0))
+        head.grid(row=0, column=0, sticky="ew")
         head.grid_columnconfigure(0, weight=1)
-        field_label(head, "General signs").grid(row=0, column=0, sticky="w")
+        field_label(head, "General signs (leave '—' if not examined)").grid(row=0, column=0,
+                                                                          sticky="w")
         ctk.CTkButton(head, text="Mark all Absent (NAD)", width=170,
                       command=self._signs_all_absent,
                       **{**T.secondary_button_kwargs(), "font": T.font_caption()}).grid(
             row=0, column=1, sticky="e")
         signs = ctk.CTkFrame(tab, fg_color="transparent")
-        signs.grid(row=5, column=0, sticky="ew")
+        signs.grid(row=1, column=0, sticky="ew", pady=(0, 12))
         for i, (key, label) in enumerate(GENERAL_SIGNS):
             r, c = divmod(i, 2)
             ctk.CTkLabel(signs, text=label, font=T.font_body(), width=100, anchor="w",
@@ -217,7 +241,9 @@ class CaseSheetForm(ctk.CTkFrame):
             seg.grid(row=r, column=c * 2 + 1, sticky="w", padx=(0, 30), pady=3)
             self.signs[key] = seg
 
-    def _build_systemic(self, tab: ctk.CTkFrame) -> None:
+    def _build_systemic(self, master: ctk.CTkFrame, row0: int = 0) -> None:
+        tab = ctk.CTkFrame(master, fg_color="transparent")
+        tab.grid(row=row0, column=0, sticky="ew")
         tab.grid_columnconfigure(1, weight=1)
         head = ctk.CTkFrame(tab, fg_color="transparent")
         head.grid(row=0, column=0, columnspan=3, sticky="ew")
@@ -308,13 +334,12 @@ class CaseSheetForm(ctk.CTkFrame):
     def refresh_marks(self) -> None:
         """Mark tabs that contain data with ``•``."""
         d = self.get_sheet().to_dict()
-        self.tabs.mark(TAB_COMPLAINTS, bool(d["chief_complaints"]))
+        self.tabs.mark(TAB_COMPLAINTS, bool(d["chief_complaints"] or d["vitals"]))
         self.tabs.mark(TAB_HISTORY, any(d[k] for k in ("past_history", "family_history",
                                                         "allergy_transfusion", "obs_gyn",
                                                         "personal")))
-        self.tabs.mark(TAB_VITALS, bool(d["vitals"] or d["general_signs"]))
         self.tabs.mark(TAB_SYSTEMIC, any(d[k] for k in ("cvs", "rs", "abdomen", "cns",
-                                                         "local_exam")))
+                                                         "local_exam", "general_signs")))
 
     # ================================================================ data
     def _get(self, key: str) -> str:

@@ -17,12 +17,14 @@ from src.config import ALLOWED_ATTACHMENT_EXTENSIONS
 from src.core.case_sheet import CaseSheet
 from src.core.controller import TASK_PARSE, TASK_STEP1, TASK_STEP2
 from src.core.investigations import Investigations
+from src.core.scores import news2, qsofa
 from src.core.worker import EventType, TaskHandle, WorkerEvent
 from src.docs_parser.pdf_extractor import AttachmentBatch, ExtractedDocument
 from src.ui.autocomplete import attach
 from src.ui.case_sheet_view import CaseSheetForm
+from src.ui.feedback import WorkflowStepper, tooltip
 from src.ui.investigations_view import InvestigationsForm
-from src.ui.keyboard import enable_editable_keys, reveal_on_focus
+from src.ui.keyboard import enable_editable_keys, enable_shorthand, reveal_on_focus
 from src.ui.theme import ThemeConfig as T
 from src.ui.widgets import OutputPanel, ask_cloud_confirmation, card, field_label
 
@@ -43,6 +45,29 @@ BANNER_TEXT = (
 )
 TAB_FILES = "Attach files"
 TAB_NOTES = "Notes"
+WORKFLOW_STEPS: tuple[str, ...] = (
+    "Case sheet", "AI differential", "Investigations", "AI final analysis", "Final diagnosis")
+ENGINE_DOWN_TEXT = (
+    "⚠ The offline AI engine (Ollama) is not responding, so the AI steps will not work. "
+    "Wait a minute and click Retry. If it continues: Start menu → "
+    "'ClinAssist AI - Repair AI setup'. You can still fill in and save the case sheet.")
+
+
+def abnormal_labs(inv: Investigations) -> list[str]:
+    """Return ``["Hemoglobin 7.2 (Low)", …]`` for flagged lab values."""
+    return [f"{r.name} {r.value} ({r.flag})" for r in inv.labs if r.flag]
+
+
+def critical_vitals_alert(vitals: dict[str, str]) -> str:
+    """Return an alert sentence when NEWS2 is High / any single 3 or qSOFA ≥ 2, else ""."""
+    n, q = news2(vitals), qsofa(vitals)
+    parts: list[str] = []
+    if n.components and (n.risk in ("High", "Medium") or n.red_flag):
+        parts.append(f"NEWS2 {n.total}{'' if n.complete else '+'} ({n.risk} risk) — "
+                     f"{n.response}")
+    if q.positive:
+        parts.append(f"qSOFA {q.score}/3 — screen for sepsis")
+    return " · ".join(parts)
 
 
 def describe_attachment(doc: ExtractedDocument) -> tuple[str, str]:
@@ -92,14 +117,36 @@ class MainWorkspaceFrame(ctk.CTkScrollableFrame):
         self.case_label = ctk.CTkLabel(header, font=T.font_caption(), anchor="e",
                                        text_color=T.color("text_muted"))
         self.case_label.grid(row=0, column=1, sticky="e", padx=(0, 12))
-        ctk.CTkButton(header, text="＋ New Case", width=120, command=self.new_case,
-                      **T.secondary_button_kwargs()).grid(row=0, column=2, sticky="e")
+        new_btn = ctk.CTkButton(header, text="＋ New Case", width=120, command=self.new_case,
+                                **T.secondary_button_kwargs())
+        new_btn.grid(row=0, column=2, sticky="e")
+        tooltip(new_btn, "Clear the form for the next patient (Ctrl+N). Saved cases stay in "
+                         "History.")
+        self.stepper = WorkflowStepper(header, WORKFLOW_STEPS)
+        self.stepper.grid(row=1, column=0, columnspan=3, sticky="ew", pady=(10, 0))
+        tooltip(self.stepper, "Where you are in this case. Only Step 1 is needed for a "
+                              "differential; the rest can be added later, even another day.")
+
+        self.engine_banner = ctk.CTkFrame(self, fg_color=T.color("banner_bg"),
+                                          corner_radius=T.CARD_RADIUS,
+                                          border_width=T.BORDER_WIDTH,
+                                          border_color=T.color("status_err"))
+        self.engine_banner.grid(row=2, column=0, pady=(0, 12), padx=24, sticky="ew")
+        self.engine_banner.grid_columnconfigure(0, weight=1)
+        ctk.CTkLabel(self.engine_banner, text=ENGINE_DOWN_TEXT, font=T.font_body(), anchor="w",
+                     justify="left", wraplength=760, text_color=T.color("text_primary")).grid(
+            row=0, column=0, sticky="ew", padx=T.CARD_PADX, pady=8)
+        ctk.CTkButton(self.engine_banner, text="Retry", width=80,
+                      command=self.app.check_services, **T.primary_button_kwargs()).grid(
+            row=0, column=1, padx=(0, T.CARD_PADX))
+        self.engine_banner.grid_remove()
+        self._engine_ok: bool | None = None
 
         # --- step 1 card ------------------------------------------------
         s1, body = card(self, "Step 1 · History & Clinical Examination",
                         "Every field is optional — fill what you have. No patient name or "
                         "contact details: age and sex only.")
-        s1.grid(row=2, column=0, pady=(0, 12), **pad)
+        s1.grid(row=3, column=0, pady=(0, 12), **pad)
         demo = ctk.CTkFrame(body, fg_color="transparent")
         demo.grid(row=0, column=0, sticky="ew", pady=(0, 10))
         field_label(demo, "Age (years)").grid(row=0, column=0, sticky="w")
@@ -122,18 +169,22 @@ class MainWorkspaceFrame(ctk.CTkScrollableFrame):
         self.step1_btn = ctk.CTkButton(body, text="Run Step 1 Differential", width=220,
                                        command=self.run_step1, **T.primary_button_kwargs())
         self.step1_btn.grid(row=2, column=0, sticky="w", pady=(14, 0))
+        tooltip(self.step1_btn, "Ask the offline AI for a differential diagnosis and a critique "
+                                "of your working diagnosis (Ctrl+Enter). Takes ~30–60 s. The "
+                                "case is saved automatically.")
 
         self.out1 = OutputPanel(self, "Step 1 · AI Differential & Anchoring Critique",
                                 on_copy=lambda: self.copy_output(self.out1),
                                 on_export=self.export_report,
                                 on_stop=lambda: self._stop(self.step1_handle))
-        self.out1.grid(row=3, column=0, pady=(0, 20), **pad)
+        self.out1.grid(row=4, column=0, pady=(0, 20), **pad)
 
         # --- step 2 card ------------------------------------------------
         s2, body2 = card(self, "Step 2 · Investigations & Refinement",
                          "Type report values (e.g. from the patient's phone), attach PDF/images, "
                          "or both — any tab, any combination, nothing compulsory.")
-        s2.grid(row=4, column=0, pady=(0, 12), **pad)
+        s2.grid(row=5, column=0, pady=(0, 12), **pad)
+        self.s2_card = s2
         self.inv_form = InvestigationsForm(body2, suggest, self.sex_var.get)
         self.inv_form.grid(row=0, column=0, sticky="ew")
 
@@ -146,6 +197,8 @@ class MainWorkspaceFrame(ctk.CTkScrollableFrame):
         self.add_files_btn = ctk.CTkButton(drop, text="📎 Add Lab Reports…", width=180,
                                            command=self.add_files, **T.secondary_button_kwargs())
         self.add_files_btn.grid(row=0, column=0, pady=(12, 4))
+        tooltip(self.add_files_btn, "Attach lab-report PDFs or photos (PNG/JPG). Text is read "
+                                    "on this computer; nothing is uploaded.")
         self.parse_status = ctk.CTkLabel(drop, text="No files attached. PDF, PNG, JPG · max "
                                                     "25 MB each.", font=T.font_caption(),
                                          text_color=T.color("text_muted"))
@@ -160,6 +213,7 @@ class MainWorkspaceFrame(ctk.CTkScrollableFrame):
         self.notes_box = ctk.CTkTextbox(notes_tab, height=100, wrap="word", **T.input_kwargs())
         self.notes_box.grid(row=1, column=0, sticky="ew")
         enable_editable_keys(self.notes_box)
+        enable_shorthand(self.notes_box)
         attach(self.notes_box, "step2_notes", suggest)
         self.notes_box._textbox.bind(  # noqa: SLF001
             "<KeyRelease>", lambda _e: self._mark_step2_tabs(), add="+")
@@ -167,18 +221,22 @@ class MainWorkspaceFrame(ctk.CTkScrollableFrame):
         self.step2_btn = ctk.CTkButton(body2, text="Run Step 2 Final Analysis", width=220,
                                        command=self.run_step2, **T.primary_button_kwargs())
         self.step2_btn.grid(row=1, column=0, sticky="w", pady=(14, 0))
+        tooltip(self.step2_btn, "Re-rank the Step 1 differentials using the reports and notes "
+                                "you entered (Ctrl+Enter). Any tab, any amount — nothing is "
+                                "compulsory.")
 
         self.out2 = OutputPanel(self, "Step 2 · Bayesian Update & Final Suggested Diagnosis",
                                 on_copy=lambda: self.copy_output(self.out2),
                                 on_export=self.export_report,
                                 on_stop=lambda: self._stop(self.step2_handle))
-        self.out2.grid(row=5, column=0, pady=(0, 12), **pad)
+        self.out2.grid(row=6, column=0, pady=(0, 12), **pad)
 
         # --- final diagnosis --------------------------------------------
         fd, body3 = card(self, "Final Diagnosis (confirmed by you)",
                          "Saved with the case as the label for training your offline model. "
                          "Can be added or changed at any time, e.g. after follow-up.")
-        fd.grid(row=6, column=0, pady=(0, 24), **pad)
+        fd.grid(row=7, column=0, pady=(0, 24), **pad)
+        self.final_card = fd
         body3.grid_columnconfigure(0, weight=1)
         self.final_entry = ctk.CTkEntry(body3, placeholder_text="e.g. Dengue fever with "
                                                                 "thrombocytopenia",
@@ -190,6 +248,10 @@ class MainWorkspaceFrame(ctk.CTkScrollableFrame):
                                        command=self.save_final_diagnosis,
                                        **T.primary_button_kwargs())
         self.final_btn.grid(row=0, column=1, padx=(10, 0))
+        tooltip(self.final_btn, "Your confirmed diagnosis. It is the 'correct answer' used to "
+                                "measure and train the offline model — please fill it after "
+                                "follow-up.")
+        self.final_entry.bind("<Return>", lambda _e: self.save_final_diagnosis(), add="+")
         self.final_status = ctk.CTkLabel(body3, text="", font=T.font_caption(), anchor="w",
                                          text_color=T.color("text_muted"))
         self.final_status.grid(row=1, column=0, columnspan=2, sticky="w", pady=(4, 0))
@@ -232,6 +294,63 @@ class MainWorkspaceFrame(ctk.CTkScrollableFrame):
                                       else self.case_code)
         else:
             self.case_label.configure(text="New case (not yet saved)")
+        if status:
+            self._status = status
+        self._update_disclosure()
+        self._update_stepper()
+
+    _status: str = ""
+
+    def _update_disclosure(self) -> None:
+        """Show each section only when it is useful, so the page stays short."""
+        show_out1 = bool(self.case_id or self.out1.get_text()
+                         or (self.step1_handle is not None and self.step1_handle.is_running))
+        show_case = bool(self.case_id)
+        for widget, show in ((self.out1, show_out1), (self.s2_card, show_case),
+                             (self.out2, show_case and bool(self.out2.get_text() or (
+                                 self.step2_handle is not None and self.step2_handle.is_running))),
+                             (self.final_card, show_case)):
+            if show and not widget.winfo_manager():
+                widget.grid()
+            elif not show and widget.winfo_manager():
+                widget.grid_remove()
+
+    def _update_stepper(self) -> None:
+        done: set[int] = set()
+        sheet_filled = not self.sheet_form.get_sheet().is_empty()
+        if sheet_filled or self.case_id:
+            done.add(0)
+        if self.case_id and self.out1.get_text() and self._status != "step1_pending":
+            done.add(1)
+        inv_filled = (not self.inv_form.get_investigations().is_empty()
+                      or bool(self._text(self.notes_box)) or any(d.ok for d in self.attachments))
+        if inv_filled or self._status == "step2_done":
+            done.add(2)
+        if self._status == "step2_done":
+            done.add(3)
+        if self.final_entry.get().strip() and self.case_id:
+            done.add(4)
+        current = next((i for i in range(len(WORKFLOW_STEPS)) if i not in done),
+                       len(WORKFLOW_STEPS) - 1)
+        self.stepper.set_state(done, current)
+
+    def set_engine_status(self, ok: bool) -> None:
+        """Show / hide the 'AI engine not running' alert (called by the App)."""
+        if ok == self._engine_ok:
+            return
+        was_down = self._engine_ok is False
+        self._engine_ok = ok
+        if ok:
+            self.engine_banner.grid_remove()
+            if was_down:
+                self.app.notify("The offline AI engine is running again.", "success")
+        else:
+            self.engine_banner.grid()
+
+    def has_unsaved_input(self) -> bool:
+        """True when the form holds data that has not yet been saved as a case."""
+        return self.case_id is None and (
+            not self.sheet_form.get_sheet().is_empty() or bool(self.age_entry.get().strip()))
 
     def _stop(self, handle: TaskHandle | None) -> None:
         if handle is not None and handle.is_running:
@@ -258,8 +377,13 @@ class MainWorkspaceFrame(ctk.CTkScrollableFrame):
         return AttachmentBatch(documents=[d for d in self.attachments if d.ok])
 
     # ================================================================ actions
-    def new_case(self) -> None:
+    def new_case(self, confirm: bool = True) -> None:
         """Reset the workspace for a new anonymous case."""
+        if confirm and not self._busy() and self.has_unsaved_input() and not messagebox.askyesno(
+                "Discard this case?",
+                "This case sheet has not been saved yet (it is saved when you run Step 1).\n\n"
+                "Clear it and start a new case?", icon="warning"):
+            return
         if self._busy():
             if not messagebox.askyesno("Stop current analysis?",
                                        "An analysis is running. Stop it and start a new case?"):
@@ -268,6 +392,7 @@ class MainWorkspaceFrame(ctk.CTkScrollableFrame):
                 self._stop(h)
         self.case_id = None
         self.case_code = None
+        self._status = ""
         self.attachments = []
         self._set_entry(self.age_entry, "")
         self.sex_var.set(SEX_OPTIONS[0])
@@ -309,7 +434,11 @@ class MainWorkspaceFrame(ctk.CTkScrollableFrame):
         if confirmed is None:
             return
         self.out1.clear()
-        self.out1.set_busy(True, "Starting… (the model thinks silently for 10–25 s first)")
+        alert = critical_vitals_alert(data["case_sheet"].to_dict()["vitals"])
+        if alert:
+            self.app.notify(f"Clinical alert: {alert}", "error", 12000)
+        self.out1.set_busy(True, "Working…")
+        self.out1.grid()
         try:
             self.step1_handle = ctrl.run_step1_async(data, self.app.events, confirmed)
         except ValueError as exc:
@@ -338,7 +467,14 @@ class MainWorkspaceFrame(ctk.CTkScrollableFrame):
         if confirmed is None:
             return
         self.out2.clear()
-        self.out2.set_busy(True, "Starting…")
+        flagged = abnormal_labs(inv)
+        if flagged:
+            more = f" and {len(flagged) - 4} more" if len(flagged) > 4 else ""
+            listed = "; ".join(flagged[:4]) + more
+            self.app.notify(f"{len(flagged)} abnormal lab value(s): {listed}",
+                            "warning", 10000)
+        self.out2.set_busy(True, "Working…")
+        self.out2.grid()
         try:
             self.step2_handle = ctrl.run_step2_async(case_id, notes, batch, self.app.events,
                                                      confirmed, investigations=inv)
@@ -361,6 +497,9 @@ class MainWorkspaceFrame(ctk.CTkScrollableFrame):
         self.final_status.configure(
             text="✔ Final diagnosis saved." if text else "Final diagnosis cleared.",
             text_color=T.color("status_ok"))
+        self.app.notify(f"Final diagnosis saved for {self.case_code}." if text else
+                        "Final diagnosis cleared.", "success")
+        self._refresh_state()
         self.app.on_case_saved()
 
     def add_files(self) -> None:
@@ -421,6 +560,7 @@ class MainWorkspaceFrame(ctk.CTkScrollableFrame):
         self.clipboard_clear()
         self.clipboard_append(text)
         panel.set_status("Copied to clipboard", "status_ok")
+        self.app.notify("AI answer copied — paste it with Ctrl+V.", "success")
 
     def export_report(self) -> None:
         """Export the full two-step case report to a Markdown/text file."""
@@ -439,13 +579,13 @@ class MainWorkspaceFrame(ctk.CTkScrollableFrame):
         except (OSError, LookupError) as exc:
             messagebox.showerror("Export failed", str(exc))
             return
-        messagebox.showinfo("Exported", f"Report saved to:\n{out}")
+        self.app.notify(f"Report saved: {out}", "success", 8000)
 
     # ================================================================ load
     def load_case(self, full: dict[str, Any]) -> None:
         """Populate the workspace from a stored case thread (History → Open)."""
         case, s1, s2 = full["case"], full["step1"], full["step2"]
-        self.new_case()
+        self.new_case(confirm=False)
         self.case_id = case["id"]
         self.case_code = case["case_code"]
         self._set_entry(self.age_entry, "" if case["age"] is None else str(case["age"]))
@@ -488,6 +628,9 @@ class MainWorkspaceFrame(ctk.CTkScrollableFrame):
             self.out1.set_status("Complete · saved to local database", "status_ok")
             self.step1_handle = None
             self._refresh_state("step1_done")
+            self.app.notify(f"Step 1 done — saved as {self.case_code}. Read the answer, then add "
+                            "reports in Step 2 when you have them.", "success", 7000)
+            self.inv_form.focus_first()
             self.app.on_case_saved()
         elif ev.type == EventType.TASK_ERROR:
             self._on_error(self.out1, ev.payload)
@@ -505,6 +648,9 @@ class MainWorkspaceFrame(ctk.CTkScrollableFrame):
             self.out2.set_status("Complete · case finalized and saved", "status_ok")
             self.step2_handle = None
             self._refresh_state("step2_done")
+            self.app.notify("Step 2 done. Please confirm the final diagnosis at the bottom "
+                            "(it trains your model).", "success", 7000)
+            self.final_entry.focus_set()
             self.app.on_case_saved()
         elif ev.type == EventType.TASK_ERROR:
             self._on_error(self.out2, ev.payload)
@@ -529,6 +675,7 @@ class MainWorkspaceFrame(ctk.CTkScrollableFrame):
         panel.set_busy(False)
         if payload.get("cancelled"):
             panel.set_status("Stopped — partial output not saved", "status_warn")
+            self.app.notify("AI stopped. Nothing from this run was saved.", "warning")
             return
         panel.set_status("Error", "status_err")
         panel.append(f"\n\n[Error] {payload['message']}")

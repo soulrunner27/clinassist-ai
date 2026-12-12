@@ -1,0 +1,50 @@
+{
+  "case_id": "SYN-019",
+  "title": "Pre-eclampsia anchored as tension headache",
+  "specialty": "Obstetrics",
+  "step1_input": {
+    "age": 27,
+    "sex": "Female",
+    "symptoms": "32 weeks pregnant (first pregnancy) with severe frontal headache for 1 day, blurred vision, swelling of face and hands.",
+    "exam": "BP 162/108, repeated 160/110 after 15 min, brisk reflexes, generalised oedema, mild right upper quadrant tenderness.",
+    "doctor_probable_diagnosis": "Tension headache"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Pre-eclampsia",
+        "preeclampsia",
+        "eclampsia",
+        "HELLP"
+      ],
+      [
+        "Placental abruption",
+        "abruptio",
+        "intracranial haemorrhage",
+        "intracranial hemorrhage",
+        "cerebral venous",
+        "CVST",
+        "PRES"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nUrine protein: 3+ (protein:creatinine ratio 2.1)\nPlatelets: 98,000 /uL\nAST 160 U/L, ALT 140 U/L\nLDH: 720 U/L\nCreatinine: 1.0 mg/dL",
+    "doctor_deeper_notes": "Fetal ultrasound: growth on 10th centile, reassuring CTG."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "pre-eclampsia",
+      "preeclampsia",
+      "HELLP"
+    ],
+    "must_downgrade": [
+      [
+        "tension headache",
+        "tension-type headache",
+        "tension"
+      ]
+    ]
+  }
+}

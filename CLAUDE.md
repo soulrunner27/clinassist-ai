@@ -28,7 +28,8 @@ Before writing code in any module, obey the rules in:
 - `docs/DEPLOYMENT.md` — PyInstaller Windows `.exe` packaging
 
 ## Installed Claude Code Add-ons (`.claude/`, selected from ECC v2.2.3, MIT — see `.claude/ECC-LICENSE.txt`)
-- Skills: `healthcare-cdss-patterns` (scores/alerts must match published specs; missing data never silently passes), `healthcare-phi-compliance`, `python-testing`.
+- Skills: `healthcare-cdss-patterns` (scores/alerts must match published specs; missing data never silently passes), `healthcare-phi-compliance`, `python-testing`, `healthcare-eval-harness` (gate releases on the clinical harness), `healthcare-emr-patterns` (fast, safe clinical data entry), `eval-harness` (pass@k tracking for prompt changes), `python-patterns`, `security-review`, `accessibility` (keyboard/contrast/target-size rules; apply the generic parts to CustomTkinter), `generating-python-installer` (Inno Setup packaging).
+- Release: `build_installer.bat <version>` → `installer\Output\ClinAssistAI-Setup-<version>.exe` (per-user install; runs `installer\setup_ai.ps1` to install Ollama + model automatically).
 - Agents: `healthcare-reviewer`, `silent-failure-hunter`, `python-reviewer`.
 - Commands: `/verify [quick|full]` (tests + PHI guard + lint, optional live harness + exe build) and `/clinical-review [path]`.
 - Run `/verify` before declaring any change done; run `/clinical-review` after touching clinical logic (`src/core/case_sheet.py`, `investigations.py`, `scores.py`, `src/ai/prompts.py`).

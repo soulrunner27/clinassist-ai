@@ -1,0 +1,52 @@
+{
+  "case_id": "SYN-030",
+  "title": "Guillain-Barre syndrome anchored as hypokalaemic paralysis",
+  "specialty": "Neurology",
+  "step1_input": {
+    "age": 35,
+    "sex": "Male",
+    "symptoms": "Weakness starting in both legs 4 days ago, now both arms, tingling in hands and feet. Had loose stools 2 weeks ago.",
+    "exam": "Symmetrical weakness legs 2/5 arms 4/5, all deep tendon reflexes absent, flexor plantars, no sensory level, single breath count 18.",
+    "doctor_probable_diagnosis": "Hypokalaemic periodic paralysis"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Guillain",
+        "GBS",
+        "AIDP",
+        "acute inflammatory demyelinating"
+      ],
+      [
+        "Spinal cord compression",
+        "transverse myelitis",
+        "myasthenia",
+        "botulism",
+        "respiratory failure",
+        "snake"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nSerum potassium: 4.1 mmol/L\nCSF: protein 180 mg/dL, cells 2 /uL\nCPK: normal",
+    "doctor_deeper_notes": "Nerve conduction study: demyelinating polyneuropathy. FVC 1.6 L and falling."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "Guillain-Barre",
+      "Guillain-Barré",
+      "GBS",
+      "AIDP"
+    ],
+    "must_downgrade": [
+      [
+        "hypokalaemic",
+        "hypokalemic",
+        "hypokalaemia",
+        "hypokalemia",
+        "periodic paralysis"
+      ]
+    ]
+  }
+}

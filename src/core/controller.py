@@ -409,7 +409,17 @@ class AppController:
             "red flags independently. The treating doctor retains final diagnostic authority.",
             "",
         ]
-        if s1:
+        if s1 and s1.get("case_sheet"):
+            sheet = CaseSheet.from_dict(s1["case_sheet"])
+            lines += [
+                "## Step 1 — Initial Assessment", "",
+                "### History", sheet.history_text() or "—", "",
+                "### Vitals & Examination", sheet.exam_text() or "—", "",
+                "### Doctor's Working Diagnosis", s1["probable_diagnosis"] or "—", "",
+                f"### AI Differential ({s1['model_used']}, {s1['created_at']})", "",
+                s1["ai_differential_response"], "",
+            ]
+        elif s1:
             lines += [
                 "## Step 1 — Initial Assessment", "",
                 "### Symptoms / History", s1["symptoms"], "",

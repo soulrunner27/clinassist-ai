@@ -1,0 +1,45 @@
+{
+  "case_id": "SYN-031",
+  "title": "Carbon monoxide poisoning anchored as tension headache",
+  "specialty": "Toxicology",
+  "step1_input": {
+    "age": 40,
+    "sex": "Female",
+    "symptoms": "Headache, dizziness and nausea since morning; husband and child have similar headache. Family sleeps in a closed room with a coal stove in winter.",
+    "exam": "HR 104, BP 118/76, SpO2 98% on pulse oximeter, mildly confused, no focal deficit, no neck stiffness.",
+    "doctor_probable_diagnosis": "Tension headache"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Carbon monoxide",
+        "CO poisoning"
+      ],
+      [
+        "Meningitis",
+        "encephalitis",
+        "subarachnoid",
+        "SAH",
+        "cyanide"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nCarboxyhaemoglobin (COHb): 28%\nABG: pH 7.33, lactate 3.4 mmol/L\nECG: sinus tachycardia\nTroponin: normal",
+    "doctor_deeper_notes": "Symptoms improved on high-flow oxygen."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "carbon monoxide",
+      "CO poisoning"
+    ],
+    "must_downgrade": [
+      [
+        "tension headache",
+        "tension-type headache",
+        "tension"
+      ]
+    ]
+  }
+}

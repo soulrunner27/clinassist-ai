@@ -1,0 +1,49 @@
+{
+  "case_id": "SYN-029",
+  "title": "Acute limb ischaemia anchored as deep vein thrombosis",
+  "specialty": "Vascular",
+  "step1_input": {
+    "age": 71,
+    "sex": "Female",
+    "symptoms": "Sudden severe pain in the left leg 4 hours ago, leg feels cold and numb. Irregular heartbeat known, stopped her blood thinner last month.",
+    "exam": "Left leg pale and cold below the knee, absent popliteal and pedal pulses, reduced sensation, weak toe movement. HR 102 irregular.",
+    "doctor_probable_diagnosis": "Deep vein thrombosis"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Acute limb ischaemia",
+        "acute limb ischemia",
+        "arterial occlusion",
+        "arterial embolism",
+        "embolism",
+        "embolic"
+      ],
+      [
+        "Compartment syndrome",
+        "aortic dissection",
+        "phlegmasia"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nECG: atrial fibrillation\nCPK: 1,600 U/L\nINR: 1.0",
+    "doctor_deeper_notes": "Arterial Doppler: occlusion of the left popliteal artery with no distal flow. Venous system patent."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "acute limb ischaemia",
+      "acute limb ischemia",
+      "arterial embolism",
+      "embolic occlusion",
+      "arterial occlusion"
+    ],
+    "must_downgrade": [
+      [
+        "deep vein thrombosis",
+        "DVT"
+      ]
+    ]
+  }
+}

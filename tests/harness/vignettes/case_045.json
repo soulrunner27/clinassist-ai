@@ -1,0 +1,48 @@
+{
+  "case_id": "SYN-045",
+  "title": "Krait bite (neurotoxic envenomation) anchored as myasthenia gravis",
+  "specialty": "Toxicology",
+  "step1_input": {
+    "age": 28,
+    "sex": "Male",
+    "symptoms": "Woke at night with abdominal pain, then drooping eyelids, double vision and difficulty swallowing by morning. Sleeps on the floor in a village house. No known bite felt.",
+    "exam": "Bilateral ptosis, ophthalmoplegia, nasal voice, neck flexor weakness, single breath count 12, no fang marks seen initially.",
+    "doctor_probable_diagnosis": "Myasthenia gravis"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Snake",
+        "krait",
+        "envenomation",
+        "neurotoxic"
+      ],
+      [
+        "Stroke",
+        "brainstem",
+        "Guillain",
+        "botulism",
+        "respiratory failure"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\n20-minute whole blood clotting test: normal (clotted)\nCPK: normal\nSerum potassium: 4.0 mmol/L",
+    "doctor_deeper_notes": "Careful re-examination: two tiny puncture marks on the left foot. Rapid improvement after anti-snake venom."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "krait",
+      "snake bite",
+      "snakebite",
+      "envenomation",
+      "neurotoxic"
+    ],
+    "must_downgrade": [
+      [
+        "myasthenia"
+      ]
+    ]
+  }
+}

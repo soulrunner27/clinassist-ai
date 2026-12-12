@@ -52,3 +52,14 @@ def lab_pdf_factory(tmp_path: Path):
         return make_lab_pdf(tmp_path / name, pages)
 
     return _factory
+
+
+@pytest.fixture(autouse=True)
+def no_blocking_dialogs(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Never let a modal messagebox block the test run (answers 'yes' / OK)."""
+    from tkinter import messagebox
+
+    for name in ("showinfo", "showwarning", "showerror"):
+        monkeypatch.setattr(messagebox, name, lambda *a, **k: "ok")
+    for name in ("askyesno", "askokcancel"):
+        monkeypatch.setattr(messagebox, name, lambda *a, **k: True)

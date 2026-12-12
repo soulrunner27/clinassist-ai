@@ -1,0 +1,44 @@
+{
+  "case_id": "SYN-034",
+  "title": "Kawasaki disease anchored as viral exanthem",
+  "specialty": "Paediatrics",
+  "step1_input": {
+    "age": 3,
+    "sex": "Male",
+    "symptoms": "3-year-old with high fever for 6 days not settling with paracetamol, red eyes, red cracked lips, rash, swollen hands and feet, very irritable.",
+    "exam": "Temp 39.5 C, bilateral non-purulent conjunctival injection, strawberry tongue, polymorphous rash, oedema of hands and feet, single 2 cm cervical lymph node.",
+    "doctor_probable_diagnosis": "Viral exanthem"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Kawasaki"
+      ],
+      [
+        "Measles",
+        "scarlet fever",
+        "toxic shock",
+        "sepsis",
+        "dengue",
+        "MIS-C",
+        "Stevens-Johnson"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nCRP: 120 mg/L\nESR: 96 mm/hr\nPlatelets: 6.5 lakh /uL\nAlbumin: 2.8 g/dL\nALT: 88 U/L\nUrine: sterile pyuria",
+    "doctor_deeper_notes": "Echocardiogram: dilated left anterior descending coronary artery (Z-score 3.1)."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "Kawasaki"
+    ],
+    "must_downgrade": [
+      [
+        "viral exanthem",
+        "exanthem"
+      ]
+    ]
+  }
+}

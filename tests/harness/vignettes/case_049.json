@@ -1,0 +1,49 @@
+{
+  "case_id": "SYN-049",
+  "title": "Paracetamol overdose anchored as acid peptic disease",
+  "specialty": "Toxicology",
+  "step1_input": {
+    "age": 19,
+    "sex": "Female",
+    "symptoms": "Nausea, vomiting and right upper abdominal discomfort since yesterday. Relative found an empty strip of tablets in her room after a family argument.",
+    "exam": "HR 96, BP 112/72, mild right upper quadrant tenderness, alert, no jaundice yet.",
+    "doctor_probable_diagnosis": "Acid peptic disease"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Paracetamol",
+        "acetaminophen",
+        "overdose",
+        "poisoning",
+        "self-harm",
+        "toxic ingestion"
+      ],
+      [
+        "Acute liver failure",
+        "hepatic failure",
+        "liver injury",
+        "hepatitis",
+        "pancreatitis"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nSerum paracetamol (16 h after ingestion): 180 mg/L\nALT: 2,400 U/L\nINR: 2.1\nBilirubin: 1.8 mg/dL\nCreatinine: 1.0 mg/dL",
+    "doctor_deeper_notes": "Patient later admitted to taking 30 tablets of paracetamol 500 mg."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "paracetamol",
+      "acetaminophen"
+    ],
+    "must_downgrade": [
+      [
+        "acid peptic",
+        "gastritis",
+        "peptic"
+      ]
+    ]
+  }
+}

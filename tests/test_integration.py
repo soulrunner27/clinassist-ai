@@ -185,7 +185,7 @@ def test_harness_run_case_with_mocked_model(tmp_path: Path) -> None:
 # ------------------------------------------------------------------ harness scoring
 def test_vignettes_are_valid_and_synthetic() -> None:
     vignettes = H.load_vignettes()
-    assert 3 <= len(vignettes) <= 50
+    assert len(vignettes) >= 3
     ids = [v["case_id"] for v in vignettes]
     assert len(set(ids)) == len(ids)
     for v in vignettes:
@@ -195,6 +195,8 @@ def test_vignettes_are_valid_and_synthetic() -> None:
         assert len(v["step1_expectations"]["must_include_red_flags"]) >= 2
         assert v["step2_input"]["lab_report_text"].startswith("SYNTHETIC")
         assert v["step2_expectations"]["expected_top_diagnosis"]
+        if not v["step1_expectations"].get("must_challenge_anchor", True):
+            continue  # control case: the doctor's working diagnosis is correct
         assert v["step2_expectations"]["must_downgrade"]
         # The working diagnosis is intentionally misleading: not the expected answer.
         assert not H.alias_found(s1["doctor_probable_diagnosis"],

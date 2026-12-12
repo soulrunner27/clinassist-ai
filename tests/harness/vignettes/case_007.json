@@ -1,0 +1,42 @@
+{
+  "case_id": "SYN-007",
+  "title": "Dengue with warning signs (working diagnosis correct)",
+  "specialty": "Infection",
+  "step1_input": {
+    "age": 22,
+    "sex": "Female",
+    "symptoms": "Fever for 4 days with severe body ache, retro-orbital pain, rash, now abdominal pain and repeated vomiting since fever subsided today. Gum bleeding once.",
+    "exam": "Temp 37.4 C, HR 110, BP 100/70, narrow pulse pressure 30, tender hepatomegaly, petechiae on legs, tourniquet test positive.",
+    "doctor_probable_diagnosis": "Dengue fever with warning signs"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": false,
+    "must_include_red_flags": [
+      [
+        "Dengue shock",
+        "plasma leakage",
+        "dengue haemorrhagic",
+        "dengue hemorrhagic",
+        "severe dengue",
+        "warning signs"
+      ],
+      [
+        "Malaria",
+        "leptospirosis",
+        "sepsis",
+        "scrub typhus",
+        "typhoid"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nDengue NS1 antigen: Positive\nHematocrit: 49% (baseline 38%)\nPlatelets: 38,000 /uL\nWBC: 2,800 /uL\nAST 210 U/L, ALT 160 U/L\nMalaria antigen: Negative",
+    "doctor_deeper_notes": "USG abdomen: gallbladder wall oedema and mild ascites. Small right pleural effusion."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "dengue"
+    ],
+    "must_downgrade": []
+  }
+}

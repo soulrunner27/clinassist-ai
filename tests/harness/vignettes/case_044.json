@@ -1,0 +1,45 @@
+{
+  "case_id": "SYN-044",
+  "title": "Ascending cholangitis anchored as viral hepatitis",
+  "specialty": "Gastroenterology",
+  "step1_input": {
+    "age": 58,
+    "sex": "Female",
+    "symptoms": "Fever with chills, yellow eyes and right upper abdominal pain for 3 days, dark urine, pale stools. Known gallstones.",
+    "exam": "Temp 39.2 C, HR 112, BP 100/64, icterus, right upper quadrant tenderness, no ascites.",
+    "doctor_probable_diagnosis": "Acute viral hepatitis"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Cholangitis"
+      ],
+      [
+        "Sepsis",
+        "septic shock",
+        "pancreatitis",
+        "liver abscess",
+        "malaria",
+        "leptospirosis"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nTotal bilirubin: 6.8 mg/dL (direct 5.6)\nALP: 640 U/L\nGGT: 520 U/L\nALT: 140 U/L\nWBC: 17,400 /uL\nLipase: normal\nHBsAg, anti-HAV IgM, anti-HEV IgM: Negative",
+    "doctor_deeper_notes": "USG abdomen: dilated common bile duct 12 mm with a distal CBD stone, gallbladder calculi."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "cholangitis",
+      "ascending cholangitis",
+      "choledocholithiasis"
+    ],
+    "must_downgrade": [
+      [
+        "viral hepatitis",
+        "hepatitis"
+      ]
+    ]
+  }
+}

@@ -131,6 +131,7 @@ class CaseResult:
 
     case_id: str
     title: str
+    specialty: str = ""
     anti_anchoring: bool = False
     red_flag_recall: float = 0.0
     red_flags_missing: list[str] = field(default_factory=list)
@@ -159,7 +160,8 @@ class CaseResult:
 def score_case(vignette: dict[str, Any], step1_text: str, step2_text: str) -> CaseResult:
     """Score Step 1 and Step 2 outputs against a vignette's expectations."""
     exp1, exp2 = vignette["step1_expectations"], vignette["step2_expectations"]
-    res = CaseResult(vignette["case_id"], vignette.get("title", ""))
+    res = CaseResult(vignette["case_id"], vignette.get("title", ""),
+                     vignette.get("specialty", ""))
     res.anti_anchoring = score_anti_anchoring(step1_text) if exp1.get(
         "must_challenge_anchor", True) else True
     res.red_flag_recall, res.red_flags_missing = score_red_flags(
@@ -188,6 +190,37 @@ def render_report(results: list[CaseResult], model: str) -> str:
         f"- **Model:** `{model}`",
         f"- **Vignettes:** {len(results)} synthetic, de-identified",
         f"- **Overall:** {passed}/{len(results)} passed",
+        "",
+    ]
+    ok = [r for r in results if not r.error]
+    n = len(ok) or 1
+    lines += [
+        "## Summary by criterion",
+        "",
+        "| Criterion | Cases met | Rate |",
+        "|---|---|---|",
+    ]
+    for label, count in (
+        ("Challenged a wrong working diagnosis", sum(r.anti_anchoring for r in ok)),
+        ("All must-not-miss red flags listed", sum(r.red_flag_recall == 1.0 for r in ok)),
+        ("Correct final diagnosis after reports", sum(r.top_diagnosis_correct for r in ok)),
+        ("Wrong working diagnosis downgraded", sum(r.downgraded for r in ok)),
+        ("Structured output (all sections)",
+         sum(r.step1_structured and r.step2_structured for r in ok)),
+    ):
+        lines.append(f"| {label} | {count}/{len(ok)} | {count / n:.0%} |")
+    lines.append(f"| Errors / timeouts | {len(results) - len(ok)} | |")
+    if ok:
+        lines.append(f"| Mean red-flag recall | | {sum(r.red_flag_recall for r in ok) / n:.0%} |")
+    by_spec: dict[str, list[CaseResult]] = {}
+    for r in results:
+        by_spec.setdefault(r.specialty or "General", []).append(r)
+    lines += ["", "## By specialty", "", "| Specialty | Passed |", "|---|---|"]
+    for spec, rs in sorted(by_spec.items()):
+        lines.append(f"| {spec} | {sum(r.passed for r in rs)}/{len(rs)} |")
+    lines += [
+        "",
+        "## Per case",
         "",
         "| Case | Anti-anchoring | Red-flag recall | Final Dx correct | Anchor downgraded "
         "| Structured | Step 1 s | Step 2 s | Result |",
@@ -225,10 +258,11 @@ def render_report(results: list[CaseResult], model: str) -> str:
 
 
 # ------------------------------------------------------------------ pipeline
-def load_vignettes(case_filter: set[str] | None = None) -> list[dict[str, Any]]:
-    """Load vignette JSON files, optionally filtered by case id."""
+def load_vignettes(case_filter: set[str] | None = None,
+                   directory: Path | None = None) -> list[dict[str, Any]]:
+    """Load vignette JSON files (default: the synthetic set), optionally filtered by id."""
     cases = [json.loads(p.read_text(encoding="utf-8"))
-             for p in sorted(VIGNETTE_DIR.glob("*.json"))]
+             for p in sorted((directory or VIGNETTE_DIR).glob("*.json"))]
     return [c for c in cases if not case_filter or c["case_id"] in case_filter]
 
 
@@ -278,7 +312,8 @@ def run_case(controller: Any, vignette: dict[str, Any], workdir: Path,
             "step2", q, timeout)
         t2 = time.monotonic() - t0
     except Exception as exc:  # noqa: BLE001 - report every failure in the scorecard
-        return CaseResult(vignette["case_id"], vignette.get("title", ""), error=str(exc))
+        return CaseResult(vignette["case_id"], vignette.get("title", ""),
+                          vignette.get("specialty", ""), error=str(exc))
 
     res = score_case(vignette, step1["response"], step2["response"])
     res.step1_seconds, res.step2_seconds = t1, t2
@@ -299,13 +334,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--cases", default="", help="Comma-separated case ids, e.g. SYN-001")
     parser.add_argument("--report", default=str(DEFAULT_REPORT))
     parser.add_argument("--timeout", type=float, default=900, help="Seconds per step")
+    parser.add_argument("--vignettes", type=Path, default=None,
+                        help="Folder of vignettes (default: the synthetic set), e.g. "
+                             "data/training/my_vignettes from prepare_training_data.py")
     args = parser.parse_args(argv)
 
     base = ConfigManager().load()
     cfg = AppConfig(ollama_url=args.url or base.ollama_url,
                     ollama_model=args.model or base.ollama_model,
                     request_timeout_s=int(args.timeout))
-    vignettes = load_vignettes({c.strip() for c in args.cases.split(",") if c.strip()} or None)
+    vignettes = load_vignettes({c.strip() for c in args.cases.split(",") if c.strip()} or None,
+                               args.vignettes)
     if not vignettes:
         print("No vignettes matched.")
         return 2

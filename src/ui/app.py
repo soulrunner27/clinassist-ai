@@ -14,6 +14,7 @@ from src.config import APP_NAME, ConfigError
 from src.core.controller import TASK_SERVICES, AppController
 from src.core.worker import EventType, WorkerEvent
 from src.ui.autocomplete import Autocomplete
+from src.ui.feedback import ToastManager
 from src.ui.history_view import HistoryFrame
 from src.ui.keyboard import install_page_keys
 from src.ui.settings_view import SettingsFrame
@@ -75,6 +76,11 @@ class App(ctk.CTk):
             self.bind(seq, lambda _e: Autocomplete.hide_all(), add="+")
         self.bind("<Configure>", self._on_root_configure, add="+")
 
+        self.toasts = ToastManager(self)
+        self.bind("<Control-Return>", lambda _e: self._shortcut_run(), add="+")
+        self.bind("<Control-n>", lambda _e: self._shortcut_new(), add="+")
+        self.bind("<Control-N>", lambda _e: self._shortcut_new(), add="+")
+
         self.register_handler(TASK_SERVICES, self._on_services_event)
         self.protocol("WM_DELETE_WINDOW", self.on_close)
         self._poll_id = self.after(T.POLL_MS, self._poll_queue)
@@ -99,6 +105,33 @@ class App(ctk.CTk):
         x = max(0, (screen_w - width) // 2)
         y = max(0, (screen_h - height - 60) // 2)
         return f"{width}x{height}+{x}+{y}"
+
+    def notify(self, message: str, kind: str = "info", duration_ms: int | None = None) -> None:
+        """Show a non-blocking toast (success / info / warning / error)."""
+        try:
+            self.toasts.show(message, kind, duration_ms)
+        except Exception:  # noqa: BLE001 - feedback must never break the workflow
+            logger.exception("Toast failed")
+
+    def _workspace(self) -> MainWorkspaceFrame:
+        return self.views["workspace"]  # type: ignore[return-value]
+
+    def _shortcut_run(self) -> str:
+        """Ctrl+Enter: run Step 1, or Step 2 once Step 1 exists."""
+        if self.current_view == "workspace":
+            ws = self._workspace()
+            if ws._busy():  # noqa: SLF001
+                self.notify("The AI is still working — please wait or press Stop.", "info")
+            elif ws.case_id:
+                ws.run_step2()
+            else:
+                ws.run_step1()
+        return "break"
+
+    def _shortcut_new(self) -> str:
+        self.show_view("workspace")
+        self._workspace().new_case()
+        return "break"
 
     def _current_scroll_page(self) -> ctk.CTkScrollableFrame | None:
         view = self.views.get(self.current_view)
@@ -150,8 +183,12 @@ class App(ctk.CTk):
     def _on_services_event(self, ev: WorkerEvent) -> None:
         if ev.type == EventType.TASK_COMPLETE:
             self.sidebar.set_status(ev.payload, self.controller.engine.model_name)
+            ai = ev.payload.get("ai") if isinstance(ev.payload, dict) else None
+            ok = bool(ai.get("ok")) if isinstance(ai, dict) else bool(getattr(ai, "ok", False))
+            self._workspace().set_engine_status(ok or self.controller.uses_cloud)
         elif ev.type == EventType.TASK_ERROR:
             self.sidebar.set_status({"ai": {"ok": False, "reachable": False}, "db": False})
+            self._workspace().set_engine_status(False)
 
     def on_close(self) -> None:
         """``on_app_shutdown`` hook: stop workers, cancel timers and close the window."""

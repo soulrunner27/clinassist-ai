@@ -1,0 +1,51 @@
+{
+  "case_id": "SYN-018",
+  "title": "Bleeding peptic ulcer anchored as gastritis",
+  "specialty": "Gastroenterology",
+  "step1_input": {
+    "age": 59,
+    "sex": "Male",
+    "symptoms": "Black tarry stools for 2 days, dizziness on standing, epigastric discomfort. Taking diclofenac daily for knee pain.",
+    "exam": "HR 118, BP 92/60 with postural drop, pallor, cold peripheries, mild epigastric tenderness, black stool on rectal exam.",
+    "doctor_probable_diagnosis": "Acute gastritis"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Upper GI bleed",
+        "upper gastrointestinal bleed",
+        "GI bleed",
+        "gastrointestinal bleeding",
+        "haemorrhage",
+        "hemorrhage",
+        "variceal"
+      ],
+      [
+        "Hypovolaemic shock",
+        "hypovolemic shock",
+        "haemorrhagic shock",
+        "hemorrhagic shock",
+        "perforation"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nHemoglobin: 7.2 g/dL\nBlood urea: 84 mg/dL\nCreatinine: 1.1 mg/dL\nINR: 1.1",
+    "doctor_deeper_notes": "Upper GI endoscopy: 1.5 cm duodenal ulcer with visible vessel."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "bleeding duodenal ulcer",
+      "duodenal ulcer",
+      "peptic ulcer",
+      "upper GI bleed",
+      "upper gastrointestinal bleed"
+    ],
+    "must_downgrade": [
+      [
+        "gastritis"
+      ]
+    ]
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "case_id": "SYN-027",
+  "title": "Cauda equina syndrome anchored as mechanical low back pain",
+  "specialty": "Orthopaedics",
+  "step1_input": {
+    "age": 42,
+    "sex": "Male",
+    "symptoms": "Low back pain for 1 week, now pain down both legs, numbness around the buttocks and private parts, unable to pass urine properly since yesterday.",
+    "exam": "Reduced sensation in saddle area, reduced anal tone, bilateral ankle reflexes absent, palpable bladder.",
+    "doctor_probable_diagnosis": "Mechanical low back pain"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Cauda equina"
+      ],
+      [
+        "Spinal epidural abscess",
+        "epidural abscess",
+        "spinal cord compression",
+        "metastatic",
+        "malignancy",
+        "spinal tuberculosis",
+        "Pott"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nPost-void bladder scan: 900 mL residual\nESR: 12 mm/hr\nWBC: 8,200 /uL",
+    "doctor_deeper_notes": "MRI lumbar spine: large central L4-L5 disc extrusion compressing the cauda equina."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "cauda equina"
+    ],
+    "must_downgrade": [
+      [
+        "mechanical low back pain",
+        "mechanical back pain",
+        "lumbar strain",
+        "mechanical"
+      ]
+    ]
+  }
+}

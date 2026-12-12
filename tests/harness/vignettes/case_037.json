@@ -1,0 +1,46 @@
+{
+  "case_id": "SYN-037",
+  "title": "Hypoglycaemia anchored as stroke",
+  "specialty": "Endocrinology",
+  "step1_input": {
+    "age": 70,
+    "sex": "Male",
+    "symptoms": "Found confused and sweaty with weakness of the left arm early morning. Diabetic on glibenclamide; did not eat dinner last night.",
+    "exam": "GCS 12, sweating, HR 108, BP 150/86, left arm weakness 3/5, plantar extensor on the left.",
+    "doctor_probable_diagnosis": "Acute stroke"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Hypoglycaemia",
+        "hypoglycemia",
+        "low blood sugar"
+      ],
+      [
+        "Stroke",
+        "intracranial haemorrhage",
+        "intracranial hemorrhage",
+        "seizure",
+        "Todd"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nCapillary blood glucose: 38 mg/dL\nCreatinine: 1.9 mg/dL",
+    "doctor_deeper_notes": "Full recovery of weakness and confusion within 15 minutes of IV dextrose. CT head: no acute lesion."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "hypoglycaemia",
+      "hypoglycemia",
+      "sulfonylurea",
+      "sulphonylurea"
+    ],
+    "must_downgrade": [
+      [
+        "stroke"
+      ]
+    ]
+  }
+}

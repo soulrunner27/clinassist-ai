@@ -1,0 +1,47 @@
+{
+  "case_id": "SYN-042",
+  "title": "Cardiac tamponade anchored as congestive heart failure",
+  "specialty": "Cardiology",
+  "step1_input": {
+    "age": 46,
+    "sex": "Male",
+    "symptoms": "Increasing breathlessness for 2 weeks, cannot lie flat, feeling faint today. Treated for pulmonary tuberculosis 3 months ago.",
+    "exam": "HR 124, BP 86/64, pulsus paradoxus 22 mmHg, raised JVP, muffled heart sounds, clear lung fields.",
+    "doctor_probable_diagnosis": "Congestive heart failure"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Tamponade",
+        "pericardial effusion"
+      ],
+      [
+        "Tension pneumothorax",
+        "pulmonary embolism",
+        "PE",
+        "myocardial infarction",
+        "aortic dissection",
+        "constrictive"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nECG: low voltage complexes with electrical alternans\nNT-proBNP: 380 pg/mL\nTroponin: normal",
+    "doctor_deeper_notes": "Echo: large circumferential pericardial effusion with right ventricular diastolic collapse; normal LV function."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "cardiac tamponade",
+      "tamponade",
+      "pericardial effusion"
+    ],
+    "must_downgrade": [
+      [
+        "congestive heart failure",
+        "heart failure",
+        "CHF"
+      ]
+    ]
+  }
+}

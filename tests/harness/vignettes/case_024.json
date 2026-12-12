@@ -1,0 +1,46 @@
+{
+  "case_id": "SYN-024",
+  "title": "Infective endocarditis anchored as viral fever",
+  "specialty": "Cardiology",
+  "step1_input": {
+    "age": 33,
+    "sex": "Female",
+    "symptoms": "Low-grade fever for 3 weeks, fatigue, joint pains, weight loss. Known rheumatic heart disease. Dental extraction 5 weeks ago.",
+    "exam": "Temp 38.3 C, HR 104, pansystolic murmur at apex, splinter haemorrhages, splenomegaly, small painless spots on palms.",
+    "doctor_probable_diagnosis": "Viral fever"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Infective endocarditis",
+        "endocarditis"
+      ],
+      [
+        "Sepsis",
+        "rheumatic fever",
+        "malaria",
+        "typhoid",
+        "enteric fever",
+        "tuberculosis",
+        "embolic stroke",
+        "embolism"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nBlood cultures x3: Streptococcus viridans\nESR: 84 mm/hr\nCRP: 96 mg/L\nHemoglobin: 9.4 g/dL\nUrine: microscopic haematuria",
+    "doctor_deeper_notes": "Transthoracic echo: 1.2 cm mobile vegetation on the mitral valve with moderate regurgitation."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "infective endocarditis",
+      "endocarditis"
+    ],
+    "must_downgrade": [
+      [
+        "viral fever"
+      ]
+    ]
+  }
+}

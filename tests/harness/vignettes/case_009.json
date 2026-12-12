@@ -1,0 +1,43 @@
+{
+  "case_id": "SYN-009",
+  "title": "Leptospirosis anchored as viral hepatitis",
+  "specialty": "Infection",
+  "step1_input": {
+    "age": 38,
+    "sex": "Male",
+    "symptoms": "Fever, severe calf pain and headache for 6 days, yellow eyes for 2 days, reduced urine output. Worked in flooded paddy fields after heavy rains.",
+    "exam": "Temp 38.8 C, HR 108, BP 100/64, conjunctival suffusion, icterus, marked calf tenderness, no flapping tremor.",
+    "doctor_probable_diagnosis": "Acute viral hepatitis"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Leptospirosis",
+        "Weil"
+      ],
+      [
+        "Malaria",
+        "dengue",
+        "scrub typhus",
+        "sepsis"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nLeptospira IgM ELISA: Positive\nTotal bilirubin: 9.2 mg/dL (direct 7.1)\nALT: 98 U/L (only mildly raised)\nCreatinine: 3.4 mg/dL\nCPK: 2,400 U/L\nPlatelets: 70,000 /uL\nHBsAg, anti-HAV IgM, anti-HEV IgM: Negative",
+    "doctor_deeper_notes": "Urine output 300 mL in 24 hours."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "leptospirosis",
+      "Weil"
+    ],
+    "must_downgrade": [
+      [
+        "viral hepatitis",
+        "hepatitis"
+      ]
+    ]
+  }
+}

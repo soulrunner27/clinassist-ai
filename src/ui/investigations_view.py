@@ -156,6 +156,10 @@ class InvestigationsForm(ctk.CTkFrame):
         """Add an extra tab (e.g. file attachments or notes) and return its frame."""
         return self.tabs.add(name)
 
+    def focus_first(self) -> None:
+        """Return to the first (lab values) tab, ready for the next entry."""
+        self.tabs.select(TAB_LABS)
+
     # ================================================================ labs
     def _build_labs(self, tab: ctk.CTkFrame) -> None:
         field_label(tab, "Tick the panels you have reports for (any number). Typical adult "

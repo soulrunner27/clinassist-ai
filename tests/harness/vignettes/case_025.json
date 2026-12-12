@@ -1,0 +1,47 @@
+{
+  "case_id": "SYN-025",
+  "title": "Acute angle-closure glaucoma anchored as migraine",
+  "specialty": "Ophthalmology",
+  "step1_input": {
+    "age": 61,
+    "sex": "Female",
+    "symptoms": "Severe pain in the right eye and forehead for 6 hours with blurred vision, seeing coloured haloes around lights, nausea and vomiting. Started in a dark cinema hall.",
+    "exam": "Right eye red, cloudy cornea, fixed mid-dilated pupil, eye hard to palpation, visual acuity reduced to counting fingers.",
+    "doctor_probable_diagnosis": "Migraine"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Angle-closure glaucoma",
+        "angle closure",
+        "glaucoma"
+      ],
+      [
+        "Subarachnoid",
+        "SAH",
+        "giant cell arteritis",
+        "temporal arteritis",
+        "meningitis",
+        "uveitis",
+        "keratitis"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nIntraocular pressure: right 58 mmHg, left 18 mmHg",
+    "doctor_deeper_notes": "Gonioscopy: closed angle right eye, narrow angle left eye."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "angle-closure glaucoma",
+      "angle closure glaucoma",
+      "glaucoma"
+    ],
+    "must_downgrade": [
+      [
+        "migraine"
+      ]
+    ]
+  }
+}

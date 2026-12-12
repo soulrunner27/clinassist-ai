@@ -1,0 +1,46 @@
+{
+  "case_id": "SYN-008",
+  "title": "Scrub typhus anchored as viral fever",
+  "specialty": "Infection",
+  "step1_input": {
+    "age": 45,
+    "sex": "Male",
+    "symptoms": "Fever for 8 days, severe headache, myalgia, dry cough. Works in fields. No response to paracetamol.",
+    "exam": "Temp 39.0 C, HR 104, BP 112/70, black painless eschar in left axilla, tender axillary lymph nodes, mild hepatosplenomegaly.",
+    "doctor_probable_diagnosis": "Viral fever"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Scrub typhus",
+        "rickettsial",
+        "Orientia"
+      ],
+      [
+        "Dengue",
+        "malaria",
+        "leptospirosis",
+        "meningitis",
+        "typhoid",
+        "enteric fever",
+        "sepsis"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nScrub typhus IgM ELISA: Positive (OD 2.1)\nWeil-Felix OX-K: 1:320\nPlatelets: 88,000 /uL\nAST 145 U/L, ALT 120 U/L\nMalaria antigen: Negative\nDengue NS1/IgM: Negative",
+    "doctor_deeper_notes": "Chest X-ray: bilateral interstitial infiltrates."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "scrub typhus",
+      "rickettsial"
+    ],
+    "must_downgrade": [
+      [
+        "viral fever"
+      ]
+    ]
+  }
+}

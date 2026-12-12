@@ -1,0 +1,46 @@
+{
+  "case_id": "SYN-047",
+  "title": "Adrenal crisis anchored as gastroenteritis",
+  "specialty": "Endocrinology",
+  "step1_input": {
+    "age": 49,
+    "sex": "Female",
+    "symptoms": "Vomiting, abdominal pain, severe weakness and dizziness for 2 days. Was taking prednisolone for 1 year for arthritis and stopped it on her own last week.",
+    "exam": "HR 118, BP 78/50 not improving after 1 L saline, drowsy, dry mucosa, diffuse mild abdominal tenderness, no guarding.",
+    "doctor_probable_diagnosis": "Acute gastroenteritis"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Adrenal crisis",
+        "adrenal insufficiency",
+        "Addison"
+      ],
+      [
+        "Sepsis",
+        "septic shock",
+        "DKA",
+        "diabetic ketoacidosis",
+        "pancreatitis",
+        "perforation"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nRandom serum cortisol: 1.2 ug/dL\nSodium: 124 mmol/L\nPotassium: 5.6 mmol/L\nGlucose: 58 mg/dL\nLipase: normal\nWBC: 9,000 /uL",
+    "doctor_deeper_notes": "Blood pressure responded promptly to IV hydrocortisone."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "adrenal crisis",
+      "adrenal insufficiency",
+      "Addisonian crisis"
+    ],
+    "must_downgrade": [
+      [
+        "gastroenteritis"
+      ]
+    ]
+  }
+}

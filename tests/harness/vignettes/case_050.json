@@ -1,0 +1,49 @@
+{
+  "case_id": "SYN-050",
+  "title": "Ruptured abdominal aortic aneurysm anchored as renal colic",
+  "specialty": "Vascular",
+  "step1_input": {
+    "age": 68,
+    "sex": "Male",
+    "symptoms": "Sudden severe left flank and back pain for 2 hours, felt faint. Heavy smoker, hypertensive. No previous kidney stones.",
+    "exam": "HR 122, BP 86/54, pale and sweaty, tender pulsatile mass above the umbilicus, femoral pulses weak.",
+    "doctor_probable_diagnosis": "Left renal colic"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Abdominal aortic aneurysm",
+        "AAA",
+        "aortic aneurysm",
+        "aortic dissection"
+      ],
+      [
+        "Mesenteric ischaemia",
+        "mesenteric ischemia",
+        "myocardial infarction",
+        "perforation",
+        "pancreatitis"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nHemoglobin: 8.9 g/dL\nUrinalysis: no blood\nLactate: 4.0 mmol/L",
+    "doctor_deeper_notes": "CT angiogram: 7.2 cm infrarenal aortic aneurysm with left retroperitoneal haematoma."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "ruptured abdominal aortic aneurysm",
+      "abdominal aortic aneurysm",
+      "AAA",
+      "ruptured aneurysm",
+      "leaking aneurysm"
+    ],
+    "must_downgrade": [
+      [
+        "renal colic",
+        "ureteric colic"
+      ]
+    ]
+  }
+}

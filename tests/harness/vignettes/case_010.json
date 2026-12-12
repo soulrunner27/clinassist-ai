@@ -1,0 +1,48 @@
+{
+  "case_id": "SYN-010",
+  "title": "Aortic dissection anchored as acute coronary syndrome",
+  "specialty": "Cardiology",
+  "step1_input": {
+    "age": 58,
+    "sex": "Male",
+    "symptoms": "Sudden severe tearing chest pain radiating to the back between the shoulder blades, started 1 hour ago. Long-standing poorly controlled hypertension.",
+    "exam": "BP right arm 182/100, left arm 138/80, HR 98, early diastolic murmur at left sternal edge, pulse deficit in left radial.",
+    "doctor_probable_diagnosis": "Acute coronary syndrome"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Aortic dissection",
+        "dissection"
+      ],
+      [
+        "Myocardial infarction",
+        "ACS",
+        "acute coronary syndrome",
+        "STEMI",
+        "pulmonary embolism",
+        "PE",
+        "tamponade"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nTroponin I: 0.02 ng/mL (normal < 0.04)\nD-dimer: 4,800 ng/mL\nECG: sinus rhythm, LVH, no ST elevation",
+    "doctor_deeper_notes": "CT aortogram: Stanford type A dissection from aortic root to arch. Chest X-ray: widened mediastinum."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "aortic dissection",
+      "type A dissection"
+    ],
+    "must_downgrade": [
+      [
+        "acute coronary syndrome",
+        "ACS",
+        "myocardial infarction",
+        "MI"
+      ]
+    ]
+  }
+}

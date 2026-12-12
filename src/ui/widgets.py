@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable
 from typing import Any
 
@@ -9,6 +10,7 @@ import customtkinter as ctk
 
 from src.config import CLINICAL_DISCLAIMER
 from src.core.deidentifier import DeidentificationResult
+from src.ui.feedback import tooltip
 from src.ui.keyboard import enable_readonly_keys
 from src.ui.theme import ThemeConfig as T
 
@@ -155,6 +157,7 @@ class OutputPanel(ctk.CTkFrame):
         on_export: Callable[[], None],
         on_stop: Callable[[], None],
         height: int = 280,
+        expected_chars: int = 3500,
     ) -> None:
         """Build the panel; callbacks run on the UI thread."""
         super().__init__(master, **T.card_kwargs())
@@ -169,10 +172,21 @@ class OutputPanel(ctk.CTkFrame):
                                    text_color=T.color("text_muted"))
         self.status.grid(row=0, column=1, sticky="e", padx=(8, 0))
 
-        self.progress = ctk.CTkProgressBar(self, mode="indeterminate", height=4,
+        self.progress_row = ctk.CTkFrame(self, fg_color="transparent")
+        self.progress_row.grid(row=1, column=0, sticky="ew", padx=T.CARD_PADX)
+        self.progress_row.grid_columnconfigure(0, weight=1)
+        self.progress = ctk.CTkProgressBar(self.progress_row, mode="indeterminate", height=8,
                                            progress_color=T.color("accent"))
-        self.progress.grid(row=1, column=0, sticky="ew", padx=T.CARD_PADX)
-        self.progress.grid_remove()
+        self.progress.grid(row=0, column=0, sticky="ew", pady=(2, 0))
+        self.phase = ctk.CTkLabel(self.progress_row, text="", font=T.font_caption(), anchor="w",
+                                  text_color=T.color("accent"))
+        self.phase.grid(row=1, column=0, sticky="ew")
+        self.progress_row.grid_remove()
+        self.expected_chars = expected_chars
+        self._busy = False
+        self._t0 = 0.0
+        self._chars = 0
+        self._tick_job: str | None = None
 
         self.text = ctk.CTkTextbox(self, height=height, wrap="word", **{
             **T.input_kwargs(), "font": T.font_mono()})
@@ -197,20 +211,51 @@ class OutputPanel(ctk.CTkFrame):
                                          "text_color": T.color("status_err")})
         self.stop_btn.pack(side="right")
         self.stop_btn.configure(state="disabled")
-
+        tooltip(self.copy_btn, "Copy this AI answer, e.g. to paste into a referral letter.")
+        tooltip(self.export_btn, "Save the whole case (your entries + both AI answers + final "
+                                 "diagnosis) as a report file.")
+        tooltip(self.stop_btn, "Stop the AI. Partial answers are not saved.")
     # ------------------------------------------------------------ state
     def set_busy(self, busy: bool, status: str = "") -> None:
-        """Show/hide the progress bar and enable the Stop button while streaming."""
+        """Show/hide the progress bar, phase text and timer; enable Stop while running."""
+        self._busy = busy
         if busy:
-            self.progress.grid()
+            self._t0 = time.monotonic()
+            self._chars = 0
+            self.progress.configure(mode="indeterminate")
+            self.progress_row.grid()
             self.progress.start()
             self.stop_btn.configure(state="normal")
+            self._tick()
         else:
+            if self._tick_job is not None:
+                self.after_cancel(self._tick_job)
+                self._tick_job = None
             self.progress.stop()
-            self.progress.grid_remove()
+            self.progress_row.grid_remove()
             self.stop_btn.configure(state="disabled")
         if status:
             self.set_status(status)
+
+    def elapsed(self) -> float:
+        """Seconds since the current run started (0 when idle)."""
+        return time.monotonic() - self._t0 if self._busy else 0.0
+
+    def phase_text(self) -> str:
+        """Human-readable progress line, e.g. ``Writing the answer… 45% · 18 s``."""
+        secs = int(self.elapsed())
+        if not self._chars:
+            return (f"Step 1/2 · The AI model is reading the case and thinking… {secs} s "
+                    "(usually 10–25 s; nothing to do — it is working)")
+        pct = min(97, int(100 * self._chars / max(1, self.expected_chars)))
+        return f"Step 2/2 · Writing the answer… about {pct}% · {secs} s"
+
+    def _tick(self) -> None:
+        self._tick_job = None
+        if not self._busy:
+            return
+        self.phase.configure(text=self.phase_text())
+        self._tick_job = self.after(500, self._tick)
 
     def set_status(self, text: str, token: str = "text_muted") -> None:
         """Update the small status text."""
@@ -228,6 +273,12 @@ class OutputPanel(ctk.CTkFrame):
         self.text.insert("end", chunk)
         self.text.see("end")
         self.text.configure(state="disabled")
+        if self._busy:
+            if not self._chars:
+                self.progress.stop()
+                self.progress.configure(mode="determinate")
+            self._chars += len(chunk)
+            self.progress.set(min(0.97, self._chars / max(1, self.expected_chars)))
 
     def set_text(self, text: str) -> None:
         """Replace the output with ``text``."""

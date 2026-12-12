@@ -34,6 +34,26 @@ That's all: open **ClinAssist AI** from the desktop. No administrator password, 
 If the download was interrupted, click **Start → ClinAssist AI – Repair AI setup**; it resumes.
 Needs Windows 10/11 64-bit, 16 GB RAM recommended, 12 GB free disk.
 
+### Time-savers and feedback (v1.1)
+- **One tab for the essentials:** complaints + vitals + automatic NEWS2/qSOFA on the first
+  tab; history and examination are optional tabs. Step 2 and the final-diagnosis box
+  appear only after Step 1, so the page stays short.
+- **Type less:** autocomplete from your past entries, one-click complaint and duration
+  buttons, shorthand expansion (`c/o`, `h/o`, `k/c/o`, `sob`, `cp`, `n/v`, `b/l`, `abd`,
+  `htn`, `x3d` → "× 3 days" …), and **Win + H** voice typing built into Windows.
+- **Shortcuts:** `Ctrl+Enter` runs the next AI step, `Ctrl+N` starts a new case.
+- **Feedback:** progress stepper (Case sheet → AI differential → Investigations → AI final
+  analysis → Final diagnosis), a live progress bar with timer, pop-up notifications,
+  hover tooltips, a red clinical alert for high NEWS2 / positive qSOFA, a list of abnormal
+  lab values, a banner when the AI engine is not running, and a warning before an unsaved
+  case is cleared.
+- **Study mode:** History → **Review** opens the whole case (history, both AI answers,
+  reports, final diagnosis) on one page; ← → moves between cases; **Learning cases only**
+  shows cases where your final diagnosis differed from the first impression.
+- **Better model over time:** see [docs/TRAINING_GUIDE.md](docs/TRAINING_GUIDE.md) and
+  `scripts/prepare_training_data.py` to measure the model on your own confirmed cases
+  and prepare fine-tuning data.
+
 ---
 
 ## 1. Manual / developer setup (≈ 20–40 minutes, mostly downloads)

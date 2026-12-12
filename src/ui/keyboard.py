@@ -178,3 +178,38 @@ def install_page_keys(root: ctk.CTk, current_page: Any) -> None:
     for seq, units, what in (("<Up>", -1, "units"), ("<Down>", 1, "units"),
                              ("<Prior>", -1, "pages"), ("<Next>", 1, "pages")):
         root.bind(seq, handler(units, what), add="+")
+
+
+def enable_shorthand(widget: ctk.CTkTextbox | ctk.CTkEntry) -> None:
+    """Expand clinical shorthand ("sob " → "shortness of breath ") as the doctor types."""
+    from src.core.shorthand import expand_last_word
+
+    if isinstance(widget, ctk.CTkTextbox):
+        inner: Any = inner_text(widget)
+
+        def _before() -> str:
+            return inner.get("insert linestart", "insert")
+
+        def _replace(start: int, length: int, text: str) -> None:
+            inner.delete(f"insert linestart + {start} chars", "insert")
+            inner.insert("insert", text)
+    else:
+        inner = widget._entry  # noqa: SLF001 - CTk exposes no public accessor
+
+        def _before() -> str:
+            return inner.get()[: inner.index("insert")]
+
+        def _replace(start: int, length: int, text: str) -> None:
+            inner.delete(start, start + length)
+            inner.insert(start, text)
+
+    def _on_key(event: Any) -> None:
+        if getattr(event, "char", "") not in (" ", ","):
+            return
+        before = _before()
+        hit = expand_last_word(before)
+        if hit is not None:
+            start, replacement = hit
+            _replace(start, len(before) - start, replacement)
+
+    inner.bind("<KeyRelease>", _on_key, add="+")

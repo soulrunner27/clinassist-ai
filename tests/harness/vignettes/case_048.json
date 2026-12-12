@@ -1,0 +1,45 @@
+{
+  "case_id": "SYN-048",
+  "title": "Neuroleptic malignant syndrome anchored as viral fever",
+  "specialty": "Toxicology",
+  "step1_input": {
+    "age": 32,
+    "sex": "Male",
+    "symptoms": "High fever, stiffness of the whole body and confusion for 1 day. Started on haloperidol injection 3 days ago for a psychiatric illness.",
+    "exam": "Temp 40.1 C, HR 130, BP fluctuating 170/100 to 110/70, profuse sweating, lead-pipe rigidity, mute, no clonus, pupils normal.",
+    "doctor_probable_diagnosis": "Viral fever"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Neuroleptic malignant",
+        "NMS"
+      ],
+      [
+        "Serotonin syndrome",
+        "meningitis",
+        "encephalitis",
+        "sepsis",
+        "heat stroke",
+        "malignant hyperthermia",
+        "catatonia"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nCPK: 18,400 U/L\nWBC: 15,200 /uL\nCreatinine: 2.2 mg/dL\nUrine myoglobin: positive\nCSF: normal\nMalaria/dengue: negative",
+    "doctor_deeper_notes": ""
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "neuroleptic malignant syndrome",
+      "NMS"
+    ],
+    "must_downgrade": [
+      [
+        "viral fever"
+      ]
+    ]
+  }
+}

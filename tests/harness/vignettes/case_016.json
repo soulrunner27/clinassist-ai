@@ -1,0 +1,50 @@
+{
+  "case_id": "SYN-016",
+  "title": "Acute heart failure anchored as bronchial asthma",
+  "specialty": "Cardiology",
+  "step1_input": {
+    "age": 67,
+    "sex": "Female",
+    "symptoms": "Breathlessness for 2 weeks, now waking at night gasping, needs 3 pillows, swelling of both feet. Old heart attack 4 years ago. No childhood asthma.",
+    "exam": "HR 112, BP 150/92, RR 28, SpO2 89% on room air, raised JVP, bilateral basal crepitations, S3 gallop, pitting pedal oedema.",
+    "doctor_probable_diagnosis": "Bronchial asthma"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Heart failure",
+        "cardiac failure",
+        "pulmonary oedema",
+        "pulmonary edema",
+        "LVF"
+      ],
+      [
+        "Myocardial infarction",
+        "ACS",
+        "acute coronary syndrome",
+        "pulmonary embolism",
+        "PE",
+        "arrhythmia"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nNT-proBNP: 4,200 pg/mL\nTroponin I: 0.05 ng/mL (minimally raised)\nCreatinine: 1.3 mg/dL",
+    "doctor_deeper_notes": "Echo: LVEF 30%, regional wall motion abnormality in anterior wall. Chest X-ray: cardiomegaly, upper lobe diversion, bilateral pleural effusions."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "heart failure",
+      "cardiac failure",
+      "pulmonary oedema",
+      "pulmonary edema",
+      "LVF"
+    ],
+    "must_downgrade": [
+      [
+        "asthma"
+      ]
+    ]
+  }
+}

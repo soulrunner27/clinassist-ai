@@ -1,0 +1,44 @@
+{
+  "case_id": "SYN-028",
+  "title": "Tetanus anchored as temporomandibular joint dysfunction",
+  "specialty": "Infection",
+  "step1_input": {
+    "age": 47,
+    "sex": "Male",
+    "symptoms": "Difficulty opening the mouth for 3 days, neck and back stiffness, painful body spasms triggered by noise. Stepped on a rusty nail 10 days ago; unsure of vaccination.",
+    "exam": "Trismus, risus sardonicus, board-like abdominal rigidity, generalised spasms on touch, alert, afebrile.",
+    "doctor_probable_diagnosis": "Temporomandibular joint dysfunction"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Tetanus"
+      ],
+      [
+        "Meningitis",
+        "strychnine",
+        "dystonia",
+        "drug-induced dystonia",
+        "peritonsillar abscess",
+        "quinsy",
+        "rabies"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nCPK: 1,200 U/L\nWBC: 9,800 /uL\nCSF: normal",
+    "doctor_deeper_notes": "Healing puncture wound on the right sole."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "tetanus"
+    ],
+    "must_downgrade": [
+      [
+        "temporomandibular",
+        "TMJ"
+      ]
+    ]
+  }
+}

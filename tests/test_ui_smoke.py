@@ -116,7 +116,7 @@ def _shared_app(tmp_path_factory: pytest.TempPathFactory):
 @pytest.fixture()
 def app(_shared_app):
     """The shared App, reset to an empty workspace for each test."""
-    _shared_app.views["workspace"].new_case()
+    _shared_app.views["workspace"].new_case(confirm=False)
     _shared_app.show_view("workspace")
     _shared_app.update()
     return _shared_app
@@ -177,7 +177,7 @@ def test_app_step1_streams_into_workspace_and_history(app) -> None:
     row = next(r for r in hist.rows if r["id"] == case_id)
     assert row["probable_diagnosis"] == "GERD"
 
-    ws.new_case()
+    ws.new_case(confirm=False)
     assert ws.case_id is None and ws.out1.get_text() == ""
     app.open_case(case_id)
     assert app.current_view == "workspace"
@@ -205,9 +205,9 @@ def test_case_sheet_typing_savers(app) -> None:
     assert sheet.cvs and sheet.general_signs["pallor"] == "Absent"
     assert "[HIGH]" in sheet.to_prompt_text()
     form.refresh_marks()
-    assert all(form.tabs.marked[t] for t in ("1 · Complaints", "3 · Vitals & General",
-                                             "4 · Systemic Exam"))
-    assert not form.tabs.marked["2 · History"]
+    assert all(form.tabs.marked[t] for t in ("1 · Complaints & Vitals",
+                                             "3 · Examination (optional)"))
+    assert not form.tabs.marked["2 · History (optional)"]
     form.clear()
     assert form.get_sheet().is_empty()
 
@@ -215,6 +215,7 @@ def test_case_sheet_typing_savers(app) -> None:
 def test_readonly_output_scrolls_with_arrow_keys(app) -> None:
     ws = app.views["workspace"]
     app.deiconify()
+    ws.out1.grid()  # shown once a case exists
     ws.out1.set_text("\n".join(f"line {i}" for i in range(300)))
     inner = ws.out1.text._textbox
     inner.yview_moveto(0.0)
@@ -253,7 +254,7 @@ def test_app_step2_with_typed_investigations(app) -> None:
     ws.final_entry.insert(0, "Dengue fever with thrombocytopenia")
     ws.save_final_diagnosis()
     case_id = ws.case_id
-    ws.new_case()
+    ws.new_case(confirm=False)
     app.open_case(case_id)
     assert ws.final_entry.get() == "Dengue fever with thrombocytopenia"
     assert inv.panel_grids["CBC"].inputs["platelets"].get() == "45000"
@@ -285,3 +286,115 @@ def test_settings_form_roundtrip(app) -> None:
     settings.save()
     assert app.controller.config.ollama_model == "medgemma2:26b"
     assert "saved" in settings.result_label.cget("text").lower()
+
+
+# ------------------------------------------------------------------ feedback / alerts
+def test_shorthand_expansion_rules() -> None:
+    from src.core.shorthand import expand_last_word
+
+    assert expand_last_word("c/o sob ") == (4, "shortness of breath ")
+    assert expand_last_word("K/C/O ") == (0, "known case of ")
+    assert expand_last_word("fever x3d,") == (6, "× 3 days,")
+    assert expand_last_word("sobbing ") is None
+    assert expand_last_word("sob") is None  # only after a space or comma
+
+
+def test_alert_helpers() -> None:
+    from src.core.investigations import Investigations, LabResult
+    from src.ui.workspace import abnormal_labs, critical_vitals_alert
+
+    sick = {"temp": "103", "pulse": "130", "bp": "88/50", "rr": "28", "spo2": "90",
+            "avpu": "New confusion", "o2": "Room air"}
+    alert = critical_vitals_alert(sick)
+    assert "NEWS2" in alert and "High" in alert and "qSOFA 3/3" in alert
+    assert critical_vitals_alert({"pulse": "80"}) == ""
+    inv = Investigations(labs=[LabResult("CBC", "hb", "Hemoglobin", "7.2", flag="Low"),
+                               LabResult("CBC", "wbc", "WBC", "8000")])
+    assert abnormal_labs(inv) == ["Hemoglobin 7.2 (Low)"]
+
+
+def test_toasts_tooltips_stepper_and_disclosure(app, monkeypatch) -> None:
+    from src.ui import workspace as wsmod
+    from src.ui.feedback import MAX_TOASTS
+
+    ws = app.views["workspace"]
+    # Before Step 1 the page is short: Step 2, its output and the final diagnosis are hidden.
+    assert not ws.s2_card.winfo_manager() and not ws.final_card.winfo_manager()
+    assert not ws.out1.winfo_manager()
+    assert "Ctrl+Enter" in ws.step1_btn._clin_tooltip.text
+    for i in range(MAX_TOASTS + 2):
+        app.notify(f"message {i}", "success")
+    app.update()
+    assert len(app.toasts.toasts) == MAX_TOASTS
+    assert app.toasts.history[-1] == ("success", f"message {MAX_TOASTS + 1}")
+    app.toasts.clear()
+
+    # Engine alert banner appears / disappears.
+    ws.set_engine_status(False)
+    assert ws.engine_banner.winfo_manager()
+    ws.set_engine_status(True)
+    assert not ws.engine_banner.winfo_manager()
+    assert app.toasts.history[-1][0] == "success"
+
+    # Unsaved-case protection: declining keeps the data.
+    ws.sheet_form.texts["chief_complaints"].insert("1.0", "fever x 2 days")
+    ws._refresh_state()
+    assert 0 in ws.stepper.done
+    monkeypatch.setattr(wsmod.messagebox, "askyesno", lambda *a, **k: False)
+    ws.new_case()
+    assert "fever" in ws.sheet_form.get_sheet().chief_complaints
+    monkeypatch.setattr(wsmod.messagebox, "askyesno", lambda *a, **k: True)
+    ws.new_case()
+    assert ws.sheet_form.get_sheet().is_empty()
+
+
+def test_output_panel_phases(app) -> None:
+    panel = app.views["workspace"].out1
+    panel.set_busy(True, "Working…")
+    assert "thinking" in panel.phase_text()
+    panel.append("x" * 1750)
+    assert "50%" in panel.phase_text()
+    panel.set_busy(False, "Idle")
+    panel.clear()
+
+
+def test_history_study_mode_and_review_window(app) -> None:
+    from src.core.case_sheet import CaseSheet
+    from src.ui.case_review import diagnosis_changed
+    from src.ui.history_view import format_case_row, library_stats
+
+    assert diagnosis_changed("Viral fever", "Dengue fever")
+    assert not diagnosis_changed("Dengue", "Dengue fever with warning signs")
+    assert not diagnosis_changed("Viral fever", "")
+    row = {"id": 1, "status": "step2_done", "probable_diagnosis": "Viral fever",
+           "final_diagnosis": "Scrub typhus"}
+    assert format_case_row(row)["changed"] and format_case_row(row)["final"] == "Scrub typhus"
+    assert "1 where the final diagnosis differed" in library_stats([row])
+
+    repo = app.controller.repository
+    ids = []
+    for dx, final in (("Viral fever", "Scrub typhus"), ("Migraine", "")):
+        cid = repo.create_case(40, "Male")["id"]
+        sheet = CaseSheet(chief_complaints="fever with eschar", provisional_diagnosis=dx,
+                          vitals={"pulse": "110"})
+        repo.save_step1(cid, sheet.history_text(), sheet.exam_text(), dx, "AI says: …",
+                        "fake-model", case_sheet=sheet.to_dict())
+        if final:
+            repo.set_final_diagnosis(cid, final)
+        ids.append(cid)
+    hist = app.views["history"]
+    hist.all_rows = repo.search_cases("")
+    hist.study_var.set(True)
+    hist.render(hist.all_rows)
+    assert [r["id"] for r in hist.rows] == [ids[0]]
+    hist.study_var.set(False)
+    hist.render(hist.all_rows)
+    win = hist.review(0)
+    assert win is not None
+    text = win.text.get("1.0", "end")
+    assert "Clinical Reasoning Report" in text and "fever with eschar" in text
+    assert "Pulse" in text
+    win.next()
+    win.zoom(2)
+    assert win.font_size == 15
+    win.destroy()

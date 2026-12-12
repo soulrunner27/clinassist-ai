@@ -1,0 +1,48 @@
+{
+  "case_id": "SYN-039",
+  "title": "Ovarian torsion anchored as renal colic",
+  "specialty": "Gynaecology",
+  "step1_input": {
+    "age": 24,
+    "sex": "Female",
+    "symptoms": "Sudden severe right lower abdominal pain 5 hours ago coming in waves with vomiting. Periods regular, last period 2 weeks ago.",
+    "exam": "HR 104, afebrile, right adnexal tenderness on pelvic exam, no renal angle tenderness.",
+    "doctor_probable_diagnosis": "Right renal colic"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Ovarian torsion",
+        "adnexal torsion",
+        "torsion"
+      ],
+      [
+        "Ectopic pregnancy",
+        "appendicitis",
+        "ruptured ovarian cyst",
+        "ruptured cyst",
+        "haemorrhagic cyst",
+        "hemorrhagic cyst"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nUrine pregnancy test: Negative\nUrinalysis: no blood, no pus cells\nWBC: 11,800 /uL",
+    "doctor_deeper_notes": "Transvaginal ultrasound: enlarged right ovary 7 cm with a 5 cm cyst and absent Doppler flow; whirlpool sign. Kidneys normal, no stone."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "ovarian torsion",
+      "adnexal torsion"
+    ],
+    "must_downgrade": [
+      [
+        "renal colic",
+        "ureteric colic",
+        "urolithiasis",
+        "renal"
+      ]
+    ]
+  }
+}

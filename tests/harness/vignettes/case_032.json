@@ -1,0 +1,46 @@
+{
+  "case_id": "SYN-032",
+  "title": "Acute epiglottitis anchored as pharyngitis",
+  "specialty": "ENT",
+  "step1_input": {
+    "age": 38,
+    "sex": "Male",
+    "symptoms": "Very severe sore throat for 12 hours, cannot swallow saliva, voice is muffled, breathing feels tight when lying down.",
+    "exam": "Temp 39.1 C, HR 120, sitting forward and drooling, soft inspiratory stridor, throat looks only mildly red, tender anterior neck over hyoid.",
+    "doctor_probable_diagnosis": "Acute pharyngitis"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Epiglottitis",
+        "supraglottitis",
+        "airway obstruction"
+      ],
+      [
+        "Peritonsillar abscess",
+        "quinsy",
+        "retropharyngeal abscess",
+        "Ludwig",
+        "deep neck",
+        "anaphylaxis",
+        "angioedema"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nWBC: 18,600 /uL\nCRP: 142 mg/L",
+    "doctor_deeper_notes": "Lateral neck X-ray: thumb sign. Flexible laryngoscopy by ENT: grossly swollen epiglottis."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "epiglottitis",
+      "supraglottitis"
+    ],
+    "must_downgrade": [
+      [
+        "pharyngitis"
+      ]
+    ]
+  }
+}

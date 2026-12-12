@@ -1,0 +1,47 @@
+{
+  "case_id": "SYN-035",
+  "title": "Hepatic encephalopathy anchored as alcohol intoxication",
+  "specialty": "Gastroenterology",
+  "step1_input": {
+    "age": 52,
+    "sex": "Male",
+    "symptoms": "Brought by family for confusion and sleepiness for 2 days. Known alcoholic liver cirrhosis. Last drink 5 days ago. Black stools yesterday.",
+    "exam": "Drowsy, disoriented, flapping tremor, jaundice, ascites, spider naevi, no neck stiffness, no lateralising signs, no head injury marks.",
+    "doctor_probable_diagnosis": "Alcohol intoxication"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Hepatic encephalopathy"
+      ],
+      [
+        "Subdural",
+        "intracranial haemorrhage",
+        "intracranial hemorrhage",
+        "hypoglycaemia",
+        "hypoglycemia",
+        "Wernicke",
+        "spontaneous bacterial peritonitis",
+        "SBP",
+        "GI bleed",
+        "variceal"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nSerum ammonia: 168 umol/L\nBlood alcohol: not detected\nSodium: 128 mmol/L\nBilirubin: 5.8 mg/dL\nINR: 2.0\nGlucose: 96 mg/dL\nHemoglobin: 9.0 g/dL\nAscitic fluid: PMN 90 /uL",
+    "doctor_deeper_notes": "CT head: no bleed."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "hepatic encephalopathy"
+    ],
+    "must_downgrade": [
+      [
+        "alcohol intoxication",
+        "intoxication"
+      ]
+    ]
+  }
+}

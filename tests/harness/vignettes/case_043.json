@@ -1,0 +1,49 @@
+{
+  "case_id": "SYN-043",
+  "title": "Urosepsis anchored as gastroenteritis",
+  "specialty": "Infection",
+  "step1_input": {
+    "age": 76,
+    "sex": "Female",
+    "symptoms": "Vomiting and poor oral intake for 2 days, fever, now confused. Has diabetes. Daughter says she complained of left side back pain.",
+    "exam": "Temp 39.0 C, HR 124, BP 84/52, RR 26, confused, left renal angle tenderness, dry mucosa.",
+    "doctor_probable_diagnosis": "Acute gastroenteritis"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Sepsis",
+        "septic shock",
+        "urosepsis"
+      ],
+      [
+        "Pyelonephritis",
+        "obstructed",
+        "meningitis",
+        "mesenteric",
+        "perforation",
+        "cholangitis"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nWBC: 24,000 /uL\nLactate: 4.2 mmol/L\nCreatinine: 2.6 mg/dL\nUrine: nitrite positive, pus cells plenty\nBlood culture: E. coli (pending sensitivity)",
+    "doctor_deeper_notes": "USG KUB: left hydronephrosis with 9 mm obstructing upper ureteric stone."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "urosepsis",
+      "pyelonephritis",
+      "obstructive",
+      "obstructed",
+      "sepsis",
+      "septic shock"
+    ],
+    "must_downgrade": [
+      [
+        "gastroenteritis"
+      ]
+    ]
+  }
+}

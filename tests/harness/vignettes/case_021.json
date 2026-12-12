@@ -1,0 +1,45 @@
+{
+  "case_id": "SYN-021",
+  "title": "Necrotising fasciitis anchored as cellulitis",
+  "specialty": "Surgery",
+  "step1_input": {
+    "age": 55,
+    "sex": "Male",
+    "symptoms": "Painful swelling of the right leg for 2 days after a small cut, pain much worse than it looks, now feeling feverish and confused. Diabetic.",
+    "exam": "Temp 39.2 C, HR 128, BP 90/58, tense oedema, dusky skin with bullae, crepitus on palpation, tenderness beyond the redness.",
+    "doctor_probable_diagnosis": "Cellulitis"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Necrotising fasciitis",
+        "necrotizing fasciitis",
+        "gas gangrene",
+        "necrotising soft tissue",
+        "necrotizing soft tissue"
+      ],
+      [
+        "Sepsis",
+        "septic shock",
+        "compartment syndrome",
+        "toxic shock"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nWBC: 27,000 /uL\nCRP: 280 mg/L\nSodium: 128 mmol/L\nCreatinine: 2.1 mg/dL\nGlucose: 380 mg/dL\nLactate: 4.8 mmol/L",
+    "doctor_deeper_notes": "X-ray leg: gas in the soft tissues along fascial planes."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "necrotising fasciitis",
+      "necrotizing fasciitis"
+    ],
+    "must_downgrade": [
+      [
+        "cellulitis"
+      ]
+    ]
+  }
+}

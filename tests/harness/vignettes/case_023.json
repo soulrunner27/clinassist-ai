@@ -1,0 +1,46 @@
+{
+  "case_id": "SYN-023",
+  "title": "Spontaneous pneumothorax anchored as musculoskeletal pain",
+  "specialty": "Respiratory",
+  "step1_input": {
+    "age": 20,
+    "sex": "Male",
+    "symptoms": "Sudden sharp left-sided chest pain while sitting, worse on breathing in, with breathlessness. Tall and thin, smokes.",
+    "exam": "HR 112, RR 26, SpO2 92%, reduced breath sounds and hyper-resonant percussion on the left, trachea central.",
+    "doctor_probable_diagnosis": "Musculoskeletal chest pain"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Pneumothorax",
+        "tension pneumothorax"
+      ],
+      [
+        "Pulmonary embolism",
+        "PE",
+        "myocardial infarction",
+        "ACS",
+        "aortic dissection",
+        "pericarditis"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nECG: sinus tachycardia\nTroponin I: < 0.01 ng/mL\nD-dimer: 260 ng/mL",
+    "doctor_deeper_notes": "Chest X-ray: large left pneumothorax with 4 cm rim, no mediastinal shift."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "pneumothorax"
+    ],
+    "must_downgrade": [
+      [
+        "musculoskeletal",
+        "muscle strain",
+        "costochondritis",
+        "muscular"
+      ]
+    ]
+  }
+}

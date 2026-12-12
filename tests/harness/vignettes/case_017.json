@@ -1,0 +1,45 @@
+{
+  "case_id": "SYN-017",
+  "title": "Thyrotoxicosis anchored as anxiety disorder",
+  "specialty": "Endocrinology",
+  "step1_input": {
+    "age": 31,
+    "sex": "Female",
+    "symptoms": "Palpitations, feeling hot, weight loss of 5 kg despite good appetite, tremor, loose stools and poor sleep for 2 months.",
+    "exam": "HR 124 regular, BP 138/62, fine tremor, warm moist skin, diffuse goitre with bruit, lid lag.",
+    "doctor_probable_diagnosis": "Anxiety disorder"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Thyrotoxicosis",
+        "hyperthyroidism",
+        "thyroid storm",
+        "Graves"
+      ],
+      [
+        "Atrial fibrillation",
+        "arrhythmia",
+        "phaeochromocytoma",
+        "pheochromocytoma"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nTSH: < 0.01 mIU/L\nFree T4: 4.8 ng/dL (0.9 - 1.7)\nFree T3: 14 pg/mL\nTSH receptor antibody: Positive",
+    "doctor_deeper_notes": "ECG: sinus tachycardia."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "Graves",
+      "thyrotoxicosis",
+      "hyperthyroidism"
+    ],
+    "must_downgrade": [
+      [
+        "anxiety"
+      ]
+    ]
+  }
+}

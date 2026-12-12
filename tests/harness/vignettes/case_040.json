@@ -1,0 +1,46 @@
+{
+  "case_id": "SYN-040",
+  "title": "Hyperkalaemia anchored as weakness from viral illness",
+  "specialty": "Nephrology",
+  "step1_input": {
+    "age": 63,
+    "sex": "Male",
+    "symptoms": "Generalised weakness and heaviness of legs for 2 days, felt heart beating slowly. Chronic kidney disease, on enalapril and spironolactone, recently started a painkiller.",
+    "exam": "HR 46 regular, BP 110/70, power 4/5 in legs, reflexes reduced, no fever.",
+    "doctor_probable_diagnosis": "Generalised weakness due to viral illness"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Hyperkalaemia",
+        "hyperkalemia"
+      ],
+      [
+        "Arrhythmia",
+        "heart block",
+        "cardiac arrest",
+        "myocardial infarction",
+        "uraemia",
+        "uremia",
+        "AKI",
+        "acute kidney injury"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nSerum potassium: 7.4 mmol/L\nCreatinine: 4.2 mg/dL (baseline 2.0)\nBicarbonate: 16 mmol/L",
+    "doctor_deeper_notes": "ECG: peaked T waves, wide QRS 140 ms, sinus bradycardia."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "hyperkalaemia",
+      "hyperkalemia"
+    ],
+    "must_downgrade": [
+      [
+        "viral"
+      ]
+    ]
+  }
+}

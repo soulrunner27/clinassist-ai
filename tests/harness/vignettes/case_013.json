@@ -1,0 +1,43 @@
+{
+  "case_id": "SYN-013",
+  "title": "Acute appendicitis anchored as acute gastritis",
+  "specialty": "Surgery",
+  "step1_input": {
+    "age": 22,
+    "sex": "Male",
+    "symptoms": "Central abdominal pain since last night that has moved to the right lower abdomen, loss of appetite, vomited twice.",
+    "exam": "Temp 38.0 C, HR 102, tenderness and rebound at McBurney point, Rovsing sign positive.",
+    "doctor_probable_diagnosis": "Acute gastritis"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Appendicitis"
+      ],
+      [
+        "Perforation",
+        "peritonitis",
+        "intestinal obstruction",
+        "mesenteric ischaemia",
+        "mesenteric ischemia",
+        "Meckel"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nWBC: 14,600 /uL (neutrophils 86%)\nCRP: 64 mg/L\nUrinalysis: normal",
+    "doctor_deeper_notes": "USG abdomen: non-compressible appendix 9 mm with periappendiceal fat stranding."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "acute appendicitis",
+      "appendicitis"
+    ],
+    "must_downgrade": [
+      [
+        "gastritis"
+      ]
+    ]
+  }
+}

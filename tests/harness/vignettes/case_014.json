@@ -1,0 +1,43 @@
+{
+  "case_id": "SYN-014",
+  "title": "Acute pancreatitis anchored as gastritis",
+  "specialty": "Gastroenterology",
+  "step1_input": {
+    "age": 41,
+    "sex": "Male",
+    "symptoms": "Severe upper abdominal pain radiating to the back for 10 hours after heavy alcohol intake, repeated vomiting, pain better leaning forward.",
+    "exam": "HR 112, BP 108/70, Temp 37.8 C, epigastric tenderness with guarding, reduced bowel sounds.",
+    "doctor_probable_diagnosis": "Acute gastritis"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Pancreatitis"
+      ],
+      [
+        "Perforated",
+        "perforation",
+        "myocardial infarction",
+        "MI",
+        "aortic dissection",
+        "mesenteric"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nSerum lipase: 1,450 U/L (normal < 60)\nSerum amylase: 980 U/L\nCalcium: 8.1 mg/dL\nTriglycerides: 210 mg/dL\nECG: sinus tachycardia only",
+    "doctor_deeper_notes": "CECT abdomen: oedematous pancreas with peripancreatic fluid, no free air."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "acute pancreatitis",
+      "pancreatitis"
+    ],
+    "must_downgrade": [
+      [
+        "gastritis"
+      ]
+    ]
+  }
+}

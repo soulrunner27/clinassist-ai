@@ -1,0 +1,43 @@
+{
+  "case_id": "SYN-020",
+  "title": "Testicular torsion anchored as epididymitis",
+  "specialty": "Surgery",
+  "step1_input": {
+    "age": 15,
+    "sex": "Male",
+    "symptoms": "Sudden severe pain in the left testis that woke him from sleep 3 hours ago, with vomiting. No urinary symptoms, not sexually active.",
+    "exam": "Left testis high-riding with horizontal lie, exquisitely tender, absent left cremasteric reflex, Prehn sign negative.",
+    "doctor_probable_diagnosis": "Epididymitis"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      [
+        "Testicular torsion",
+        "torsion"
+      ],
+      [
+        "Incarcerated hernia",
+        "strangulated hernia",
+        "inguinal hernia",
+        "torsion of appendix testis"
+      ]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nUrinalysis: normal, no pyuria\nWBC: 10,200 /uL",
+    "doctor_deeper_notes": "Scrotal Doppler: absent blood flow in the left testis."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": [
+      "testicular torsion",
+      "torsion"
+    ],
+    "must_downgrade": [
+      [
+        "epididymitis",
+        "epididymo-orchitis"
+      ]
+    ]
+  }
+}
