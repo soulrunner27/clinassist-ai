@@ -1,0 +1,535 @@
+"""Two-step diagnostic workspace (Step 1 case sheet → Step 2 investigations → final diagnosis).
+
+UI only: every backend call goes through ``AppController`` and returns via the
+App's event queue. Nothing on this page is compulsory.
+"""
+
+from __future__ import annotations
+
+import logging
+from pathlib import Path
+from tkinter import filedialog, messagebox
+from typing import TYPE_CHECKING, Any
+
+import customtkinter as ctk
+
+from src.config import ALLOWED_ATTACHMENT_EXTENSIONS
+from src.core.case_sheet import CaseSheet
+from src.core.controller import TASK_PARSE, TASK_STEP1, TASK_STEP2
+from src.core.investigations import Investigations
+from src.core.worker import EventType, TaskHandle, WorkerEvent
+from src.docs_parser.pdf_extractor import AttachmentBatch, ExtractedDocument
+from src.ui.autocomplete import attach
+from src.ui.case_sheet_view import CaseSheetForm
+from src.ui.investigations_view import InvestigationsForm
+from src.ui.keyboard import enable_editable_keys, reveal_on_focus
+from src.ui.theme import ThemeConfig as T
+from src.ui.widgets import OutputPanel, ask_cloud_confirmation, card, field_label
+
+if TYPE_CHECKING:
+    from src.ui.app import App
+
+logger = logging.getLogger(__name__)
+
+SEX_OPTIONS: tuple[str, ...] = ("Male", "Female", "Other")
+STATUS_LABELS = {
+    "step1_pending": "Step 1 pending",
+    "step1_done": "Step 1 done",
+    "step2_done": "Finalized",
+}
+BANNER_TEXT = (
+    "⚕ AI Clinical Decision Support — Doctor retains final diagnostic authority. "
+    "Suggestions may be wrong; verify independently."
+)
+TAB_FILES = "Attach files"
+TAB_NOTES = "Notes"
+
+
+def describe_attachment(doc: ExtractedDocument) -> tuple[str, str]:
+    """Return ``(text, color_token)`` describing a parsed attachment for the file list."""
+    if not doc.ok:
+        return f"✖ {doc.filename} — {doc.error}", "status_err"
+    if doc.file_type == "image":
+        return f"🖼 {doc.filename} — image (sent to local vision model)", "text_primary"
+    if doc.text:
+        pages = f"{doc.page_count} page{'s' if doc.page_count != 1 else ''}"
+        return f"📄 {doc.filename} — {pages}, {len(doc.text):,} chars", "text_primary"
+    return f"📄 {doc.filename} — scanned ({len(doc.images_b64)} page image(s))", "status_warn"
+
+
+class MainWorkspaceFrame(ctk.CTkScrollableFrame):
+    """Stacked Step 1 / Step 2 workflow with streamed output panels."""
+
+    def __init__(self, master: Any, app: App) -> None:
+        """Build the workspace and register queue handlers with ``app``."""
+        super().__init__(master, fg_color=T.color("bg_primary"), corner_radius=0)
+        self.app = app
+        self.case_id: int | None = None
+        self.case_code: str | None = None
+        self.attachments: list[ExtractedDocument] = []
+        self.step1_handle: TaskHandle | None = None
+        self.step2_handle: TaskHandle | None = None
+        self.parse_handle: TaskHandle | None = None
+        suggest = app.controller.suggest
+
+        self.grid_columnconfigure(0, weight=1)
+        pad = {"padx": 24, "sticky": "ew"}
+
+        # --- banner -----------------------------------------------------
+        banner = ctk.CTkFrame(self, fg_color=T.color("banner_bg"), corner_radius=T.CARD_RADIUS,
+                              border_width=T.BORDER_WIDTH, border_color=T.color("status_warn"))
+        banner.grid(row=0, column=0, pady=(20, 12), **pad)
+        ctk.CTkLabel(banner, text=BANNER_TEXT, font=T.font_body(), anchor="w", justify="left",
+                     text_color=T.color("text_primary"), wraplength=820).pack(
+            fill="x", padx=T.CARD_PADX, pady=8)
+
+        # --- header -----------------------------------------------------
+        header = ctk.CTkFrame(self, fg_color="transparent")
+        header.grid(row=1, column=0, pady=(0, 12), **pad)
+        header.grid_columnconfigure(0, weight=1)
+        ctk.CTkLabel(header, text="Diagnostic Workspace", font=T.font_title(), anchor="w",
+                     text_color=T.color("text_primary")).grid(row=0, column=0, sticky="w")
+        self.case_label = ctk.CTkLabel(header, font=T.font_caption(), anchor="e",
+                                       text_color=T.color("text_muted"))
+        self.case_label.grid(row=0, column=1, sticky="e", padx=(0, 12))
+        ctk.CTkButton(header, text="＋ New Case", width=120, command=self.new_case,
+                      **T.secondary_button_kwargs()).grid(row=0, column=2, sticky="e")
+
+        # --- step 1 card ------------------------------------------------
+        s1, body = card(self, "Step 1 · History & Clinical Examination",
+                        "Every field is optional — fill what you have. No patient name or "
+                        "contact details: age and sex only.")
+        s1.grid(row=2, column=0, pady=(0, 12), **pad)
+        demo = ctk.CTkFrame(body, fg_color="transparent")
+        demo.grid(row=0, column=0, sticky="ew", pady=(0, 10))
+        field_label(demo, "Age (years)").grid(row=0, column=0, sticky="w")
+        field_label(demo, "Sex").grid(row=0, column=1, sticky="w", padx=(12, 0))
+        self.age_entry = ctk.CTkEntry(demo, width=120, placeholder_text="e.g. 54",
+                                      **T.input_kwargs())
+        self.age_entry.grid(row=1, column=0, sticky="w")
+        reveal_on_focus(self.age_entry)
+        self.sex_var = ctk.StringVar(value=SEX_OPTIONS[0])
+        ctk.CTkSegmentedButton(
+            demo, values=list(SEX_OPTIONS), variable=self.sex_var, width=240, height=30,
+            font=T.font_body(), selected_color=T.color("accent"),
+            selected_hover_color=T.color("accent_hover"),
+            unselected_color=T.color("bg_surface_alt"), unselected_hover_color=T.color("border"),
+            text_color=T.color("text_primary"), command=lambda _v: self._on_sex_changed(),
+        ).grid(row=1, column=1, sticky="w", padx=(12, 0))
+
+        self.sheet_form = CaseSheetForm(body, suggest)
+        self.sheet_form.grid(row=1, column=0, sticky="ew")
+        self.step1_btn = ctk.CTkButton(body, text="Run Step 1 Differential", width=220,
+                                       command=self.run_step1, **T.primary_button_kwargs())
+        self.step1_btn.grid(row=2, column=0, sticky="w", pady=(14, 0))
+
+        self.out1 = OutputPanel(self, "Step 1 · AI Differential & Anchoring Critique",
+                                on_copy=lambda: self.copy_output(self.out1),
+                                on_export=self.export_report,
+                                on_stop=lambda: self._stop(self.step1_handle))
+        self.out1.grid(row=3, column=0, pady=(0, 20), **pad)
+
+        # --- step 2 card ------------------------------------------------
+        s2, body2 = card(self, "Step 2 · Investigations & Refinement",
+                         "Type report values (e.g. from the patient's phone), attach PDF/images, "
+                         "or both — any tab, any combination, nothing compulsory.")
+        s2.grid(row=4, column=0, pady=(0, 12), **pad)
+        self.inv_form = InvestigationsForm(body2, suggest, self.sex_var.get)
+        self.inv_form.grid(row=0, column=0, sticky="ew")
+
+        files_tab = self.inv_form.add_tab(TAB_FILES)
+        drop = ctk.CTkFrame(files_tab, fg_color=T.color("bg_surface_alt"),
+                            corner_radius=T.CONTROL_RADIUS, border_width=T.BORDER_WIDTH,
+                            border_color=T.color("border"))
+        drop.grid(row=0, column=0, sticky="ew")
+        drop.grid_columnconfigure(0, weight=1)
+        self.add_files_btn = ctk.CTkButton(drop, text="📎 Add Lab Reports…", width=180,
+                                           command=self.add_files, **T.secondary_button_kwargs())
+        self.add_files_btn.grid(row=0, column=0, pady=(12, 4))
+        self.parse_status = ctk.CTkLabel(drop, text="No files attached. PDF, PNG, JPG · max "
+                                                    "25 MB each.", font=T.font_caption(),
+                                         text_color=T.color("text_muted"))
+        self.parse_status.grid(row=1, column=0, pady=(0, 8))
+        self.file_list = ctk.CTkFrame(drop, fg_color="transparent")
+        self.file_list.grid(row=2, column=0, sticky="ew", padx=12, pady=(0, 8))
+        self.file_list.grid_columnconfigure(0, weight=1)
+
+        notes_tab = self.inv_form.add_tab(TAB_NOTES)
+        field_label(notes_tab, "Deeper diagnosis / follow-up clinical notes").grid(
+            row=0, column=0, sticky="w")
+        self.notes_box = ctk.CTkTextbox(notes_tab, height=100, wrap="word", **T.input_kwargs())
+        self.notes_box.grid(row=1, column=0, sticky="ew")
+        enable_editable_keys(self.notes_box)
+        attach(self.notes_box, "step2_notes", suggest)
+        self.notes_box._textbox.bind(  # noqa: SLF001
+            "<KeyRelease>", lambda _e: self._mark_step2_tabs(), add="+")
+
+        self.step2_btn = ctk.CTkButton(body2, text="Run Step 2 Final Analysis", width=220,
+                                       command=self.run_step2, **T.primary_button_kwargs())
+        self.step2_btn.grid(row=1, column=0, sticky="w", pady=(14, 0))
+
+        self.out2 = OutputPanel(self, "Step 2 · Bayesian Update & Final Suggested Diagnosis",
+                                on_copy=lambda: self.copy_output(self.out2),
+                                on_export=self.export_report,
+                                on_stop=lambda: self._stop(self.step2_handle))
+        self.out2.grid(row=5, column=0, pady=(0, 12), **pad)
+
+        # --- final diagnosis --------------------------------------------
+        fd, body3 = card(self, "Final Diagnosis (confirmed by you)",
+                         "Saved with the case as the label for training your offline model. "
+                         "Can be added or changed at any time, e.g. after follow-up.")
+        fd.grid(row=6, column=0, pady=(0, 24), **pad)
+        body3.grid_columnconfigure(0, weight=1)
+        self.final_entry = ctk.CTkEntry(body3, placeholder_text="e.g. Dengue fever with "
+                                                                "thrombocytopenia",
+                                        **T.input_kwargs())
+        self.final_entry.grid(row=0, column=0, sticky="ew")
+        attach(self.final_entry, "final_diagnosis", suggest)
+        reveal_on_focus(self.final_entry)
+        self.final_btn = ctk.CTkButton(body3, text="Save Final Diagnosis", width=180,
+                                       command=self.save_final_diagnosis,
+                                       **T.primary_button_kwargs())
+        self.final_btn.grid(row=0, column=1, padx=(10, 0))
+        self.final_status = ctk.CTkLabel(body3, text="", font=T.font_caption(), anchor="w",
+                                         text_color=T.color("text_muted"))
+        self.final_status.grid(row=1, column=0, columnspan=2, sticky="w", pady=(4, 0))
+
+        app.register_handler(TASK_STEP1, self._on_step1_event)
+        app.register_handler(TASK_STEP2, self._on_step2_event)
+        app.register_handler(TASK_PARSE, self._on_parse_event)
+        self._refresh_state()
+
+    # ================================================================ helpers
+    @staticmethod
+    def _text(box: ctk.CTkTextbox) -> str:
+        return box.get("1.0", "end").strip()
+
+    @staticmethod
+    def _set_box(box: ctk.CTkTextbox, text: str) -> None:
+        box.delete("1.0", "end")
+        if text:
+            box.insert("1.0", text)
+
+    @staticmethod
+    def _set_entry(entry: ctk.CTkEntry, text: str) -> None:
+        entry.delete(0, "end")
+        if text:
+            entry.insert(0, text)
+
+    def _busy(self) -> bool:
+        return any(h is not None and h.is_running
+                   for h in (self.step1_handle, self.step2_handle, self.parse_handle))
+
+    def _refresh_state(self, status: str | None = None) -> None:
+        busy = self._busy()
+        self.step1_btn.configure(state="disabled" if busy else "normal")
+        self.step2_btn.configure(state="disabled" if busy or not self.case_id else "normal")
+        self.add_files_btn.configure(state="disabled" if busy else "normal")
+        self.final_btn.configure(state="normal" if self.case_id else "disabled")
+        if self.case_code:
+            label = STATUS_LABELS.get(status or "", status or "")
+            self.case_label.configure(text=f"{self.case_code}  ·  {label}" if label
+                                      else self.case_code)
+        else:
+            self.case_label.configure(text="New case (not yet saved)")
+
+    def _stop(self, handle: TaskHandle | None) -> None:
+        if handle is not None and handle.is_running:
+            handle.cancel()
+
+    def _on_sex_changed(self) -> None:
+        self.inv_form.on_sex_changed()
+
+    def _mark_step2_tabs(self) -> None:
+        self.inv_form.tabs.mark(TAB_FILES, any(d.ok for d in self.attachments))
+        self.inv_form.tabs.mark(TAB_NOTES, bool(self._text(self.notes_box)))
+
+    def collect_step1(self) -> dict[str, Any]:
+        """Return the Step 1 form values as a dict for the controller."""
+        return {
+            "case_id": self.case_id,
+            "age": self.age_entry.get().strip(),
+            "sex": self.sex_var.get(),
+            "case_sheet": self.sheet_form.get_sheet(),
+        }
+
+    def current_batch(self) -> AttachmentBatch:
+        """Return successfully parsed attachments as a batch."""
+        return AttachmentBatch(documents=[d for d in self.attachments if d.ok])
+
+    # ================================================================ actions
+    def new_case(self) -> None:
+        """Reset the workspace for a new anonymous case."""
+        if self._busy():
+            if not messagebox.askyesno("Stop current analysis?",
+                                       "An analysis is running. Stop it and start a new case?"):
+                return
+            for h in (self.step1_handle, self.step2_handle, self.parse_handle):
+                self._stop(h)
+        self.case_id = None
+        self.case_code = None
+        self.attachments = []
+        self._set_entry(self.age_entry, "")
+        self.sex_var.set(SEX_OPTIONS[0])
+        self.sheet_form.clear()
+        self.inv_form.clear()
+        self._set_box(self.notes_box, "")
+        self._set_entry(self.final_entry, "")
+        self.final_status.configure(text="")
+        for panel in (self.out1, self.out2):
+            panel.clear()
+            panel.set_status("Idle")
+        self._render_files()
+        self._refresh_state()
+        canvas = getattr(self, "_parent_canvas", None)  # CTkScrollableFrame internal
+        if canvas is not None:
+            canvas.yview_moveto(0)
+
+    def _confirm_cloud(self, preview_fn: Any) -> bool | None:
+        """If cloud mode is active, show the privacy dialog. None = cancelled."""
+        if not self.app.controller.uses_cloud:
+            return False
+        try:
+            result = preview_fn()
+        except ValueError as exc:
+            messagebox.showwarning("Check inputs", str(exc))
+            return None
+        return True if ask_cloud_confirmation(self.winfo_toplevel(), result) else None
+
+    def run_step1(self) -> None:
+        """Validate inputs (before_ai_request) and start Step 1 in a worker thread."""
+        data = self.collect_step1()
+        ctrl = self.app.controller
+        try:
+            ctrl.validate_step1(data)
+        except ValueError as exc:
+            messagebox.showwarning("Check inputs", str(exc))
+            return
+        confirmed = self._confirm_cloud(lambda: ctrl.preview_step1_cloud(data))
+        if confirmed is None:
+            return
+        self.out1.clear()
+        self.out1.set_busy(True, "Starting… (the model thinks silently for 10–25 s first)")
+        try:
+            self.step1_handle = ctrl.run_step1_async(data, self.app.events, confirmed)
+        except ValueError as exc:
+            self.out1.set_busy(False, "Idle")
+            messagebox.showwarning("Check inputs", str(exc))
+            return
+        self._refresh_state()
+
+    def run_step2(self) -> None:
+        """Start the Step 2 Bayesian refinement for the current case."""
+        if not self.case_id:
+            messagebox.showinfo("Step 1 first", "Run Step 1 to create the case first.")
+            return
+        notes = self._text(self.notes_box)
+        batch = self.current_batch()
+        inv = self.inv_form.get_investigations()
+        if not (notes or batch.documents or not inv.is_empty()):
+            messagebox.showwarning("Nothing new",
+                                   "Enter at least one report value, attach a file or write "
+                                   "a clinical note.")
+            return
+        ctrl = self.app.controller
+        case_id = self.case_id
+        confirmed = self._confirm_cloud(
+            lambda: ctrl.preview_step2_cloud(case_id, notes, batch, inv))
+        if confirmed is None:
+            return
+        self.out2.clear()
+        self.out2.set_busy(True, "Starting…")
+        try:
+            self.step2_handle = ctrl.run_step2_async(case_id, notes, batch, self.app.events,
+                                                     confirmed, investigations=inv)
+        except ValueError as exc:
+            self.out2.set_busy(False, "Idle")
+            messagebox.showwarning("Check inputs", str(exc))
+            return
+        self._refresh_state()
+
+    def save_final_diagnosis(self) -> None:
+        """Store the doctor-confirmed final diagnosis for the current case."""
+        if not self.case_id:
+            return
+        text = self.final_entry.get().strip()
+        try:
+            self.app.controller.set_final_diagnosis(self.case_id, text)
+        except Exception as exc:  # noqa: BLE001 - show any storage failure to the doctor
+            messagebox.showerror("Not saved", str(exc))
+            return
+        self.final_status.configure(
+            text="✔ Final diagnosis saved." if text else "Final diagnosis cleared.",
+            text_color=T.color("status_ok"))
+        self.app.on_case_saved()
+
+    def add_files(self) -> None:
+        """Pick lab reports and parse them off the UI thread (on_pdf_ingested)."""
+        patterns = " ".join(f"*{e}" for e in ALLOWED_ATTACHMENT_EXTENSIONS)
+        paths = filedialog.askopenfilenames(
+            title="Attach lab / test reports",
+            filetypes=[("Lab reports", patterns), ("PDF", "*.pdf"),
+                       ("Images", "*.png *.jpg *.jpeg")],
+        )
+        if paths:
+            self.parse_files(list(paths))
+
+    def parse_files(self, paths: list[str]) -> None:
+        """Start background parsing of ``paths``."""
+        existing = {d.path for d in self.attachments}
+        new = [p for p in paths if str(Path(p)) not in existing]
+        if not new:
+            return
+        self.parse_status.configure(text=f"Reading {len(new)} file(s)…",
+                                    text_color=T.color("text_muted"))
+        self.parse_handle = self.app.controller.parse_attachments_async(new, self.app.events)
+        self._refresh_state()
+
+    def remove_attachment(self, index: int) -> None:
+        """Remove an attachment from the list."""
+        if 0 <= index < len(self.attachments):
+            del self.attachments[index]
+            self._render_files()
+
+    def _render_files(self) -> None:
+        for child in self.file_list.winfo_children():
+            child.destroy()
+        for i, doc in enumerate(self.attachments):
+            text, token = describe_attachment(doc)
+            ctk.CTkLabel(self.file_list, text=text, font=T.font_caption(), anchor="w",
+                         text_color=T.color(token)).grid(row=i, column=0, sticky="ew")
+            ctk.CTkButton(self.file_list, text="Remove", width=70,
+                          command=lambda i=i: self.remove_attachment(i),
+                          **{**T.secondary_button_kwargs(), "height": 22,
+                             "font": T.font_caption()}).grid(row=i, column=1, padx=(8, 0),
+                                                             pady=2)
+        ok = sum(d.ok for d in self.attachments)
+        if self.attachments:
+            self.parse_status.configure(
+                text=f"{ok} of {len(self.attachments)} file(s) ready for Step 2.",
+                text_color=T.color("text_muted"))
+        else:
+            self.parse_status.configure(text="No files attached. PDF, PNG, JPG · max 25 MB "
+                                             "each.", text_color=T.color("text_muted"))
+        self._mark_step2_tabs()
+
+    def copy_output(self, panel: OutputPanel) -> None:
+        """Copy a panel's text to the Windows clipboard."""
+        text = panel.get_text()
+        if not text:
+            return
+        self.clipboard_clear()
+        self.clipboard_append(text)
+        panel.set_status("Copied to clipboard", "status_ok")
+
+    def export_report(self) -> None:
+        """Export the full two-step case report to a Markdown/text file."""
+        if not self.case_id:
+            messagebox.showinfo("No case", "Run Step 1 first; the case is saved automatically.")
+            return
+        path = filedialog.asksaveasfilename(
+            title="Export case report", defaultextension=".md",
+            initialfile=f"{self.case_code or 'case'}.md",
+            filetypes=[("Markdown", "*.md"), ("Text", "*.txt")],
+        )
+        if not path:
+            return
+        try:
+            out = self.app.controller.export_case_markdown(self.case_id, path)
+        except (OSError, LookupError) as exc:
+            messagebox.showerror("Export failed", str(exc))
+            return
+        messagebox.showinfo("Exported", f"Report saved to:\n{out}")
+
+    # ================================================================ load
+    def load_case(self, full: dict[str, Any]) -> None:
+        """Populate the workspace from a stored case thread (History → Open)."""
+        case, s1, s2 = full["case"], full["step1"], full["step2"]
+        self.new_case()
+        self.case_id = case["id"]
+        self.case_code = case["case_code"]
+        self._set_entry(self.age_entry, "" if case["age"] is None else str(case["age"]))
+        self.sex_var.set(case["sex"] if case["sex"] in SEX_OPTIONS else SEX_OPTIONS[0])
+        if s1:
+            sheet_data = s1.get("case_sheet") or {}
+            sheet = (CaseSheet.from_dict(sheet_data) if sheet_data else
+                     CaseSheet.from_legacy(s1["symptoms"], s1["exam_findings"],
+                                           s1["probable_diagnosis"]))
+            self.sheet_form.set_sheet(sheet)
+            self.out1.set_text(s1["ai_differential_response"])
+            self.out1.set_status(f"Saved · {s1['model_used']} · {s1['created_at']}")
+        if s2:
+            self.inv_form.set_investigations(Investigations.from_dict(s2.get("investigations")))
+            self._set_box(self.notes_box, s2["deeper_diagnosis_notes"])
+            self.out2.set_text(s2["ai_final_response"])
+            self.out2.set_status(f"Saved · {s2['model_used']} · {s2['created_at']}")
+            names = ", ".join(f["filename"] for f in s2["attached_files"])
+            if names:
+                self.parse_status.configure(
+                    text=f"Previously analysed: {names} (re-attach to run Step 2 again)")
+            self._mark_step2_tabs()
+        self._set_entry(self.final_entry, case.get("final_diagnosis") or "")
+        self._refresh_state(case["status"])
+
+    # ================================================================ events
+    def _on_step1_event(self, ev: WorkerEvent) -> None:
+        if ev.type == EventType.STREAM_CHUNK:
+            self.out1.append(ev.payload)
+            self.out1.set_status("Streaming…", "accent")
+        elif ev.type == EventType.STATUS_UPDATE:
+            if isinstance(ev.payload, dict) and ev.payload.get("event") == "case_ready":
+                self.case_id = ev.payload["case_id"]
+                self.case_code = ev.payload["case_code"]
+                self._refresh_state("step1_pending")
+            elif isinstance(ev.payload, str):
+                self.out1.set_status(ev.payload)
+        elif ev.type == EventType.TASK_COMPLETE:
+            self.out1.set_busy(False)
+            self.out1.set_status("Complete · saved to local database", "status_ok")
+            self.step1_handle = None
+            self._refresh_state("step1_done")
+            self.app.on_case_saved()
+        elif ev.type == EventType.TASK_ERROR:
+            self._on_error(self.out1, ev.payload)
+            self.step1_handle = None
+            self._refresh_state()
+
+    def _on_step2_event(self, ev: WorkerEvent) -> None:
+        if ev.type == EventType.STREAM_CHUNK:
+            self.out2.append(ev.payload)
+            self.out2.set_status("Streaming…", "accent")
+        elif ev.type == EventType.STATUS_UPDATE and isinstance(ev.payload, str):
+            self.out2.set_status(ev.payload)
+        elif ev.type == EventType.TASK_COMPLETE:
+            self.out2.set_busy(False)
+            self.out2.set_status("Complete · case finalized and saved", "status_ok")
+            self.step2_handle = None
+            self._refresh_state("step2_done")
+            self.app.on_case_saved()
+        elif ev.type == EventType.TASK_ERROR:
+            self._on_error(self.out2, ev.payload)
+            self.step2_handle = None
+            self._refresh_state()
+
+    def _on_parse_event(self, ev: WorkerEvent) -> None:
+        if ev.type == EventType.STATUS_UPDATE and isinstance(ev.payload, str):
+            self.parse_status.configure(text=ev.payload)
+        elif ev.type == EventType.TASK_COMPLETE:
+            self.attachments.extend(ev.payload.documents)
+            self.parse_handle = None
+            self._render_files()
+            self._refresh_state()
+        elif ev.type == EventType.TASK_ERROR:
+            self.parse_handle = None
+            self.parse_status.configure(text=ev.payload["message"],
+                                        text_color=T.color("status_err"))
+            self._refresh_state()
+
+    def _on_error(self, panel: OutputPanel, payload: dict[str, Any]) -> None:
+        panel.set_busy(False)
+        if payload.get("cancelled"):
+            panel.set_status("Stopped — partial output not saved", "status_warn")
+            return
+        panel.set_status("Error", "status_err")
+        panel.append(f"\n\n[Error] {payload['message']}")
+        messagebox.showerror("Analysis failed", payload["message"])

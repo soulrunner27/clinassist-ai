@@ -1,0 +1,24 @@
+# Development Roadmap — Clinical Diagnostic Assistant
+
+Status Legend: `[ ]` Pending | `[~]` In Progress | `[x]` Complete
+
+- [x] **Module 01:** Project Scaffolding, Dependencies, Config & Hooks (`prompts/module_01.md`)
+  - Created: `src/{__init__,main,config}.py`, package dirs `src/{db,docs_parser,ai,core,ui}`, `tests/{conftest,test_config}.py`, `scripts/check_hooks.py`, `requirements*.txt`, `pyproject.toml`, `.gitignore`, `.pre-commit-config.yaml`, `data/`. Tests: 16 passed; check_hooks clean.
+- [x] **Module 02:** Local SQLite Database & Stateful Case Repository (`prompts/module_02.md`)
+  - Created: `src/db/database.py` (WAL, FK on, `PRAGMA user_version` migrations), `src/db/case_repository.py` (create/save_step1/save_step2/get_full_case/search_cases/delete_case/check_connection), `tests/test_db.py`. Tests: 13 passed.
+- [x] **Module 03:** PyMuPDF Lab Report Parser & De-Identification Safety Layer (`prompts/module_03.md`)
+  - Created: `src/docs_parser/pdf_extractor.py` (page-ordered text, scanned-PDF rendering, image base64, size/type validation, `process_attachments`), `src/core/deidentifier.py` (names, phones, emails, IDs, national IDs, DOB, address; redaction report + verification pass), `tests/test_parser_and_safety.py`. Tests: 22 passed.
+- [x] **Module 04:** Clinical AI Engine — Ollama MedGemma 2, Free Cloud Fallback & Prompts (`prompts/module_04.md`)
+  - Created: `src/ai/prompts.py` (Step 1 anti-anchoring, Step 2 Bayesian, disclaimer footer), `src/ai/ollama_client.py` (health check, streaming `/api/chat`, offline/missing-model/timeout errors, cancellation), `src/ai/cloud_fallback.py` (AI Studio SSE; mandatory de-identification, doctor confirmation, images never sent, key in header), `src/ai/engine.py` (backend router), `tests/test_ai_engine.py`. Tests: 28 passed (all HTTP mocked).
+- [x] **Module 05:** Non-Blocking Threading Controller & Backend Facade (`prompts/module_05.md`)
+  - Created: `src/core/worker.py` (`TaskRunner`, `EventType` STREAM_CHUNK/STATUS_UPDATE/TASK_COMPLETE/TASK_ERROR, cancellation, PHI-free error messages), `src/core/controller.py` (`AppController`: services check, Step 1/2 async with SQLite persistence, attachment parsing, search, Markdown export, DB backup, settings, shutdown), `tests/test_controller.py`. Tests: 12 passed.
+- [x] **Module 06:** CustomTkinter Windows 10/11 UI & Design System (`prompts/module_06.md`)
+  - Created: `src/ui/theme.py` (ThemeConfig tokens/fonts/spacing), `src/ui/sidebar.py`, `src/ui/widgets.py` (cards, streamed `OutputPanel`, cloud privacy confirmation dialog), `src/ui/workspace.py` (`MainWorkspaceFrame`), `src/ui/history_view.py` (`HistoryFrame`), `src/ui/settings_view.py` (`SettingsFrame`), `src/ui/app.py` (`App`, 50 ms queue poller, lifecycle hooks, DPI-aware fitted window); controller gained `test_connection_async` + exact cloud previews. Tests: `tests/test_ui_smoke.py` 11 passed (incl. real hidden-window Step 1/Step 2 runs); full suite 102 passed. Launched `python src/main.py` and visually verified layout.
+- [x] **Module 07:** Clinical Evaluation Harness & End-to-End Integration Tests (`prompts/module_07.md`)
+  - Created: `tests/test_integration.py` (full pipeline with real engine/DB/PyMuPDF and mocked Ollama HTTP; offline handling; harness scoring), `tests/harness_eval.py` (live harness: anti-anchoring, red-flag recall, Bayesian shift, structure, latency → `data/harness_report.md`), `tests/harness/vignettes/case_001..005.json` (synthetic), `tests/harness/check_environment.py`. Tests: full suite 110 passed without Ollama. Live harness verified to exit cleanly when Ollama is absent; live scores not yet produced (Ollama not installed on build PC).
+- [x] **Module 08:** Windows PyInstaller Packaging (`.exe`), Setup Docs & Final Verification (`prompts/module_08.md`)
+  - Created: `build_windows.spec` (windowed `--onedir`, bundles customtkinter assets, PyMuPDF native libs, sqlite3), `build.bat` (finds a real Python ≥3.11, clean `.venv_build`, runs tests, builds), `README.md` (doctor-facing setup, cloud privacy, safety). `build.bat` run: tests passed, `dist\ClinicalAIAssistant\ClinicalAIAssistant.exe` built (177 MB folder) and launched successfully. Final: `pytest` 110 passed (3 consecutive runs; UI tests stabilised with a shared Tk root), `scripts/check_hooks.py` all OK.
+
+### Post-build: live environment (2026-12-13)
+- Ollama 0.40.22 installed; configured `OLLAMA_HOST=127.0.0.1:11434`, `OLLAMA_NO_CLOUD=1`, `OLLAMA_KEEP_ALIVE=30m`. `medgemma2:e4b` (6.2 GB, Q4_K_M, vision) pulled; runs 100% on RTX 4060 GPU (~55 tok/s).
+- Live harness (`tests/harness_eval.py`): **4/5 passed**. All 5 challenged the anchor, reached the correct final diagnosis and downgraded the anchored one; SYN-005 scored 67% red-flag recall (listed ectopic + torsion, not appendicitis/PID). Packaged `.exe` verified showing "Ollama: Ready".

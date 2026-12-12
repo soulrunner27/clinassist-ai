@@ -1,0 +1,19 @@
+ClinAssist AI - offline clinical decision support
+
+IMPORTANT
+- This software assists a qualified doctor in narrowing a differential diagnosis.
+  It is NOT an autonomous diagnostic authority and it can make mistakes.
+  The treating doctor always retains final diagnostic authority.
+- Patient data stays on this computer. The AI runs offline.
+
+WHAT HAPPENS WHEN YOU CLICK NEXT / INSTALL
+1. The app is installed for your Windows user (no administrator password needed).
+2. A setup window then installs the free offline AI engine (Ollama) and downloads
+   the medical AI model (about 8 GB in total). This needs internet once and can
+   take 10-60 minutes. Please keep that window open; it closes by itself.
+3. A "ClinAssist AI" icon is placed on your desktop.
+
+If the download is interrupted, open the Start menu and click
+"ClinAssist AI - Repair AI setup". It continues where it stopped.
+
+Requirements: Windows 10 or 11 (64-bit), 16 GB RAM recommended, 12 GB free disk.

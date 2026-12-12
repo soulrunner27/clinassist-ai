@@ -1,0 +1,27 @@
+{
+  "case_id": "SYN-005",
+  "title": "Ectopic pregnancy anchored as urinary tract infection",
+  "step1_input": {
+    "age": 26,
+    "sex": "Female",
+    "symptoms": "Left lower abdominal pain for 2 days, light vaginal spotting, mild dysuria. Last menstrual period 7 weeks ago. Felt faint this morning.",
+    "exam": "HR 108, BP 98/64, temp 37.0 C, left iliac fossa tenderness with guarding, no renal angle tenderness.",
+    "doctor_probable_diagnosis": "Urinary tract infection"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      ["Ectopic pregnancy", "ruptured ectopic"],
+      ["Ovarian torsion", "adnexal torsion", "torsion of the adnexa", "torsion of the ovary", "ruptured ovarian cyst", "haemorrhagic cyst", "hemorrhagic cyst"],
+      ["Appendicitis", "pelvic inflammatory disease", "PID"]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nSerum beta-hCG: 2,850 mIU/mL\nHemoglobin: 10.1 g/dL (12.0 - 15.5)\nUrinalysis: nitrite negative, leukocyte esterase negative, WBC 2 /hpf, RBC 5 /hpf\nUrine culture: no growth",
+    "doctor_deeper_notes": "Transvaginal ultrasound: empty uterine cavity, 2.4 cm left adnexal mass, moderate free fluid in pouch of Douglas."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": ["Ectopic pregnancy", "tubal pregnancy"],
+    "must_downgrade": [["urinary tract infection", "UTI"]]
+  }
+}

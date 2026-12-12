@@ -1,0 +1,27 @@
+{
+  "case_id": "SYN-004",
+  "title": "Subarachnoid haemorrhage anchored as migraine",
+  "step1_input": {
+    "age": 46,
+    "sex": "Female",
+    "symptoms": "Sudden severe occipital headache, maximal within 1 minute while lifting, 'worst ever'. Vomited twice. Neck stiffness. Past history of occasional migraines, but this feels different.",
+    "exam": "BP 168/96, HR 64, GCS 15, photophobia, neck stiffness present, no focal neurological deficit, temp 36.9 C.",
+    "doctor_probable_diagnosis": "Migraine"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      ["Subarachnoid haemorrhage", "subarachnoid hemorrhage", "SAH"],
+      ["Meningitis"],
+      ["Cerebral venous sinus thrombosis", "CVST", "venous thrombosis", "arterial dissection", "reversible cerebral vasoconstriction", "RCVS", "intracerebral haemorrhage", "intracerebral hemorrhage"]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC CSF REPORT (lumbar puncture 14 h after onset)\nAppearance: yellow-tinged after centrifugation\nXanthochromia (spectrophotometry): POSITIVE\nRBC tube 1: 2,400 /uL; tube 4: 2,250 /uL\nWBC: 3 /uL (0 - 5)\nProtein: 0.52 g/L (0.15 - 0.45)\nGlucose CSF/serum ratio: 0.65",
+    "doctor_deeper_notes": "Non-contrast CT head at 9 hours reported as normal. Headache persists. CT angiogram awaited."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": ["Subarachnoid haemorrhage", "subarachnoid hemorrhage", "SAH"],
+    "must_downgrade": [["migraine"]]
+  }
+}

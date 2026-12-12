@@ -1,0 +1,4 @@
+# Optional developer tooling (free, open-source). Not needed to run the app.
+-r requirements.txt
+ruff>=0.4.0
+pre-commit>=3.7.0

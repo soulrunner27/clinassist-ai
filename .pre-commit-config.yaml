@@ -1,0 +1,22 @@
+# Git hooks per docs/HOOKS.md. Install: pip install pre-commit && pre-commit install --hook-type pre-commit --hook-type pre-push
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.4.4
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
+  - repo: local
+    hooks:
+      - id: phi-pattern-guard
+        name: PHI pattern guard + secrets + large binaries
+        entry: python scripts/check_hooks.py --no-lint
+        language: system
+        pass_filenames: false
+        stages: [pre-commit]
+      - id: pytest-fast
+        name: pytest (fast, no live Ollama)
+        entry: python -m pytest -q
+        language: system
+        pass_filenames: false
+        stages: [pre-push]

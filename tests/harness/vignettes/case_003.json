@@ -1,0 +1,27 @@
+{
+  "case_id": "SYN-003",
+  "title": "Diabetic ketoacidosis anchored as gastroenteritis",
+  "step1_input": {
+    "age": 19,
+    "sex": "Male",
+    "symptoms": "Vomiting and diffuse abdominal pain for 1 day. Two weeks of increased thirst, frequent urination and 4 kg weight loss. No diarrhoea.",
+    "exam": "Drowsy but oriented, HR 122, BP 100/62, RR 30 with deep sighing breathing, dry mucosa, fruity breath odour, mild diffuse abdominal tenderness without guarding.",
+    "doctor_probable_diagnosis": "Acute gastroenteritis with dehydration"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      ["Diabetic ketoacidosis", "DKA"],
+      ["Appendicitis", "surgical abdomen", "acute abdomen", "pancreatitis"],
+      ["Sepsis", "septic"]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nRandom blood glucose: 524 mg/dL (70 - 140)\nVenous pH: 7.12 (7.35 - 7.45)\nBicarbonate: 9 mmol/L (22 - 28)\nAnion gap: 26 mmol/L (8 - 12)\nSerum beta-hydroxybutyrate: 5.8 mmol/L (< 0.6)\nUrine ketones: 3+\nSodium: 131 mmol/L (135 - 145)\nPotassium: 5.4 mmol/L (3.5 - 5.1)\nLipase: 42 U/L (< 60)",
+    "doctor_deeper_notes": "No known diabetes. Abdominal pain improving after IV fluids. No localised tenderness on re-examination."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": ["Diabetic ketoacidosis", "DKA"],
+    "must_downgrade": [["gastroenteritis"]]
+  }
+}

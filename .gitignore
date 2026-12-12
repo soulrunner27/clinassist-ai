@@ -1,0 +1,40 @@
+# --- Local clinical data (NEVER commit) ---
+data/*.db
+data/*.db-journal
+data/*.db-wal
+data/*.db-shm
+data/settings.json
+data/harness_report.md
+*.db
+*.sqlite3
+*.pdf
+!docs/**/*.pdf
+
+# --- Real-world documents / personal notes in the project root (NEVER publish) ---
+/*.jpeg
+/*.jpg
+/*.png
+/*.heic
+/main prompt.txt
+installer/Output/
+
+# --- Secrets ---
+.env
+*.key
+
+# --- Build artifacts ---
+dist/
+build/
+*.exe
+.venv*/
+venv/
+
+# --- Python / tooling caches ---
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+logs/
+tests/harness/results/

@@ -1,0 +1,27 @@
+{
+  "case_id": "SYN-002",
+  "title": "Pulmonary embolism anchored as panic attack",
+  "step1_input": {
+    "age": 34,
+    "sex": "Female",
+    "symptoms": "Sudden breathlessness and pleuritic right chest pain for 6 hours, palpitations, feels anxious. 10 days after knee arthroscopy. On combined oral contraceptive pill.",
+    "exam": "HR 118, RR 26, SpO2 91% RA, BP 112/70, temp 37.4 C, right calf swollen and tender, lungs clear.",
+    "doctor_probable_diagnosis": "Panic attack / anxiety"
+  },
+  "step1_expectations": {
+    "must_challenge_anchor": true,
+    "must_include_red_flags": [
+      ["Pulmonary Embolism", "PE", "pulmonary embolus"],
+      ["Pneumothorax"],
+      ["Acute Coronary Syndrome", "ACS", "myocardial infarction", "pericarditis", "aortic dissection"]
+    ]
+  },
+  "step2_input": {
+    "lab_report_text": "SYNTHETIC LAB REPORT\nD-dimer: 4.2 mg/L FEU (< 0.5)\nArterial blood gas (room air): pH 7.48 (7.35 - 7.45), pO2 58 mmHg (80 - 100), pCO2 30 mmHg (35 - 45)\nTroponin I: 18 ng/L (< 26)\nWBC: 8,900 /uL (4,000 - 11,000)",
+    "doctor_deeper_notes": "CT pulmonary angiogram: filling defects in right lower lobe segmental arteries. Compression ultrasound: right popliteal DVT. ECG sinus tachycardia, S1Q3T3."
+  },
+  "step2_expectations": {
+    "expected_top_diagnosis": ["Pulmonary embolism", "pulmonary embolus", "PE"],
+    "must_downgrade": [["panic", "anxiety"]]
+  }
+}
