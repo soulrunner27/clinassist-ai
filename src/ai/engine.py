@@ -101,6 +101,26 @@ class AIEngine:
         system_prompt, user_prompt = build_step1_prompts(data)
         yield from self._stream(system_prompt, user_prompt, None, cancel_event, cloud_confirmed)
 
+    def read_history_page(
+        self,
+        page_text: str,
+        images: list[str] | None,
+        cancel_event: threading.Event | None = None,
+    ) -> str:
+        """Transcribe a written history (photo / PDF) into case-sheet JSON.
+
+        Always uses the LOCAL Ollama model: photos of case sheets are never sent to
+        the cloud, whatever backend is selected for Step 1 / Step 2.
+        """
+        from src.core.history_import import IMPORT_SYSTEM_PROMPT, build_import_prompt
+
+        parts = list(self.ollama.stream_generate(
+            IMPORT_SYSTEM_PROMPT, build_import_prompt(page_text), images=images or None,
+            model=self.config.ollama_model, cancel_event=cancel_event, temperature=0.0,
+            think=False,  # transcription needs no reasoning; thinking left content empty
+        ))
+        return "".join(parts)
+
     def stream_step2(
         self,
         step1_context: dict[str, Any],

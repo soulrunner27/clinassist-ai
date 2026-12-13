@@ -13,6 +13,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from src.core.deidentifier import redact_name
 from src.core.phrase_index import split_phrases
 from src.db.database import Database
 
@@ -36,6 +37,9 @@ def _loads(text: str | None, default: Any) -> Any:
     except (json.JSONDecodeError, TypeError):
         return default
     return value if isinstance(value, type(default)) else default
+
+
+MAX_NAME_LEN = 100
 
 
 def _now() -> str:
@@ -105,6 +109,14 @@ class CaseRepository:
                 "UPDATE cases SET age = ?, sex = ?, updated_at = ? WHERE id = ?",
                 (age, sex, _now(), case_id),
             )
+            if cur.rowcount == 0:
+                raise CaseNotFoundError(f"Case {case_id} not found")
+
+    def set_patient_name(self, case_id: int, name: str) -> None:
+        """Store the patient's name (local only; excluded from AI and training export)."""
+        name = " ".join((name or "").split())[:MAX_NAME_LEN]
+        with self.db.connect() as conn:
+            cur = conn.execute("UPDATE cases SET patient_name = ? WHERE id = ?", (name, case_id))
             if cur.rowcount == 0:
                 raise CaseNotFoundError(f"Case {case_id} not found")
 
@@ -268,6 +280,10 @@ class CaseRepository:
                 "final_diagnosis": case.get("final_diagnosis", ""),
                 "created_at": case["created_at"],
             })
+            name = case.get("patient_name") or ""
+            if name.strip():  # the name may also have been typed inside the notes
+                out[-1] = json.loads(redact_name(json.dumps(out[-1], ensure_ascii=False),
+                                                 name))
         return out
 
     def get_full_case(self, case_id: int) -> dict[str, Any]:
@@ -318,7 +334,7 @@ class CaseRepository:
                    (SELECT probable_diagnosis FROM step1_records s
                      WHERE s.case_id = c.id ORDER BY s.id DESC LIMIT 1) AS probable_diagnosis
               FROM cases c
-             WHERE (c.case_code LIKE ? OR c.final_diagnosis LIKE ?
+             WHERE (c.case_code LIKE ? OR c.final_diagnosis LIKE ? OR c.patient_name LIKE ?
                     OR EXISTS (SELECT 1 FROM step1_records s WHERE s.case_id = c.id
                                AND (s.probable_diagnosis LIKE ? OR s.symptoms LIKE ?))
                     OR EXISTS (SELECT 1 FROM step2_records t WHERE t.case_id = c.id
@@ -327,7 +343,7 @@ class CaseRepository:
              ORDER BY c.updated_at DESC, c.id DESC
              LIMIT ?
         """
-        params = (like, like, like, like, like, status_filter, status_filter, int(limit))
+        params = (like, like, like, like, like, like, status_filter, status_filter, int(limit))
         with self.db.connect() as conn:
             return [dict(r) for r in conn.execute(sql, params)]
 

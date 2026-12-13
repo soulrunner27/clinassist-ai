@@ -126,6 +126,7 @@ class OllamaClient:
         model: str | None = None,
         cancel_event: threading.Event | None = None,
         temperature: float = 0.2,
+        think: bool | None = None,
     ) -> Iterator[str]:
         """Stream a chat completion from Ollama, yielding text chunks.
 
@@ -136,6 +137,8 @@ class OllamaClient:
             model: Override the configured model.
             cancel_event: If set during streaming, :class:`GenerationCancelled` is raised.
             temperature: Sampling temperature (low for clinical consistency).
+            think: ``False`` turns off hidden reasoning on "thinking" models (faster, and
+                the whole answer goes to the content); ``None`` keeps the model default.
 
         Raises:
             OllamaConnectionError, OllamaModelNotFoundError, OllamaTimeoutError,
@@ -151,6 +154,8 @@ class OllamaClient:
             "stream": True,
             "options": {"temperature": temperature, "num_ctx": 8192},
         }
+        if think is not None:
+            payload["think"] = think
         started = time.monotonic()
         try:
             resp = self.session.post(

@@ -190,3 +190,22 @@ def deidentify_or_raise(text: str) -> DeidentificationResult:
             "De-identification could not be verified; cloud request blocked."
         )
     return result
+
+
+_NAME_TITLES = frozenset({"mr", "mrs", "ms", "miss", "dr", "shri", "smt", "kum", "master",
+                          "baby", "md", "bhai", "ben"})
+
+
+def redact_name(text: str, name: str) -> str:
+    """Replace the patient's name (each part of it, whole words) with ``[NAME]``.
+
+    The name field is kept only in the local database; this makes sure it also
+    never reaches the AI when it appears in typed notes or in a lab-report PDF.
+    """
+    if not text or not (name or "").strip():
+        return text
+    parts = {p for p in re.findall(r"[^\W\d_]+", name) if len(p) >= 3
+             and p.lower() not in _NAME_TITLES}
+    for part in sorted(parts, key=len, reverse=True):
+        text = re.sub(rf"\b{re.escape(part)}\b", "[NAME]", text, flags=re.IGNORECASE)
+    return text

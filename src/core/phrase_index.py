@@ -34,7 +34,7 @@ def split_phrases(text: str) -> list[str]:
         phrase = re.sub(r"\s+", " ", phrase)
         if not (MIN_PHRASE <= len(phrase) <= MAX_PHRASE):
             continue
-        if find_identifiers(phrase):
+        if find_identifiers(phrase) or "[NAME]" in phrase:
             continue
         key = phrase.lower()
         if key not in seen:

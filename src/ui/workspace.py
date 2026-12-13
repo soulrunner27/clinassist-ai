@@ -15,7 +15,8 @@ import customtkinter as ctk
 
 from src.config import ALLOWED_ATTACHMENT_EXTENSIONS
 from src.core.case_sheet import CaseSheet
-from src.core.controller import TASK_PARSE, TASK_STEP1, TASK_STEP2
+from src.core.controller import TASK_IMPORT_HISTORY, TASK_PARSE, TASK_STEP1, TASK_STEP2
+from src.core.history_import import ImportedHistory, merge_into
 from src.core.investigations import Investigations
 from src.core.scores import news2, qsofa
 from src.core.worker import EventType, TaskHandle, WorkerEvent
@@ -95,7 +96,8 @@ class MainWorkspaceFrame(ctk.CTkScrollableFrame):
         self.step1_handle: TaskHandle | None = None
         self.step2_handle: TaskHandle | None = None
         self.parse_handle: TaskHandle | None = None
-        suggest = app.controller.suggest
+        self.import_handle: TaskHandle | None = None
+        suggest = app.controller.suggest_items
 
         self.grid_columnconfigure(0, weight=1)
         pad = {"padx": 24, "sticky": "ew"}
@@ -144,16 +146,26 @@ class MainWorkspaceFrame(ctk.CTkScrollableFrame):
 
         # --- step 1 card ------------------------------------------------
         s1, body = card(self, "Step 1 · History & Clinical Examination",
-                        "Every field is optional — fill what you have. No patient name or "
-                        "contact details: age and sex only.")
+                        "Every field is optional — fill what you have. The name stays on this "
+                        "computer; the AI only ever sees age, sex and clinical details.")
         s1.grid(row=3, column=0, pady=(0, 12), **pad)
         demo = ctk.CTkFrame(body, fg_color="transparent")
         demo.grid(row=0, column=0, sticky="ew", pady=(0, 10))
-        field_label(demo, "Age (years)").grid(row=0, column=0, sticky="w")
-        field_label(demo, "Sex").grid(row=0, column=1, sticky="w", padx=(12, 0))
+        demo.grid_columnconfigure(2, weight=1)
+        field_label(demo, "Patient name (optional) — saved only on this computer, never sent "
+                          "to the AI").grid(row=0, column=0, columnspan=3, sticky="w")
+        self.name_entry = ctk.CTkEntry(demo, placeholder_text="e.g. Ramesh Patel",
+                                       **T.input_kwargs())
+        self.name_entry.grid(row=1, column=0, columnspan=3, sticky="ew", pady=(0, 8))
+        reveal_on_focus(self.name_entry)
+        tooltip(self.name_entry, "For finding the case later in History. It is stored in the "
+                                 "local database only and is removed from everything the AI "
+                                 "sees, from cloud requests and from the training export.")
+        field_label(demo, "Age (years)").grid(row=2, column=0, sticky="w")
+        field_label(demo, "Sex").grid(row=2, column=1, sticky="w", padx=(12, 0))
         self.age_entry = ctk.CTkEntry(demo, width=120, placeholder_text="e.g. 54",
                                       **T.input_kwargs())
-        self.age_entry.grid(row=1, column=0, sticky="w")
+        self.age_entry.grid(row=3, column=0, sticky="w")
         reveal_on_focus(self.age_entry)
         self.sex_var = ctk.StringVar(value=SEX_OPTIONS[0])
         ctk.CTkSegmentedButton(
@@ -162,9 +174,9 @@ class MainWorkspaceFrame(ctk.CTkScrollableFrame):
             selected_hover_color=T.color("accent_hover"),
             unselected_color=T.color("bg_surface_alt"), unselected_hover_color=T.color("border"),
             text_color=T.color("text_primary"), command=lambda _v: self._on_sex_changed(),
-        ).grid(row=1, column=1, sticky="w", padx=(12, 0))
+        ).grid(row=3, column=1, sticky="w", padx=(12, 0))
 
-        self.sheet_form = CaseSheetForm(body, suggest)
+        self.sheet_form = CaseSheetForm(body, suggest, on_import=self.import_history)
         self.sheet_form.grid(row=1, column=0, sticky="ew")
         self.step1_btn = ctk.CTkButton(body, text="Run Step 1 Differential", width=220,
                                        command=self.run_step1, **T.primary_button_kwargs())
@@ -259,6 +271,7 @@ class MainWorkspaceFrame(ctk.CTkScrollableFrame):
         app.register_handler(TASK_STEP1, self._on_step1_event)
         app.register_handler(TASK_STEP2, self._on_step2_event)
         app.register_handler(TASK_PARSE, self._on_parse_event)
+        app.register_handler(TASK_IMPORT_HISTORY, self._on_import_event)
         self._refresh_state()
 
     # ================================================================ helpers
@@ -350,7 +363,8 @@ class MainWorkspaceFrame(ctk.CTkScrollableFrame):
     def has_unsaved_input(self) -> bool:
         """True when the form holds data that has not yet been saved as a case."""
         return self.case_id is None and (
-            not self.sheet_form.get_sheet().is_empty() or bool(self.age_entry.get().strip()))
+            not self.sheet_form.get_sheet().is_empty() or bool(self.age_entry.get().strip())
+            or bool(self.name_entry.get().strip()))
 
     def _stop(self, handle: TaskHandle | None) -> None:
         if handle is not None and handle.is_running:
@@ -367,6 +381,7 @@ class MainWorkspaceFrame(ctk.CTkScrollableFrame):
         """Return the Step 1 form values as a dict for the controller."""
         return {
             "case_id": self.case_id,
+            "patient_name": self.name_entry.get().strip(),
             "age": self.age_entry.get().strip(),
             "sex": self.sex_var.get(),
             "case_sheet": self.sheet_form.get_sheet(),
@@ -394,6 +409,7 @@ class MainWorkspaceFrame(ctk.CTkScrollableFrame):
         self.case_code = None
         self._status = ""
         self.attachments = []
+        self._set_entry(self.name_entry, "")
         self._set_entry(self.age_entry, "")
         self.sex_var.set(SEX_OPTIONS[0])
         self.sheet_form.clear()
@@ -490,6 +506,7 @@ class MainWorkspaceFrame(ctk.CTkScrollableFrame):
             return
         text = self.final_entry.get().strip()
         try:
+            self.app.controller.set_patient_name(self.case_id, self.name_entry.get())
             self.app.controller.set_final_diagnosis(self.case_id, text)
         except Exception as exc:  # noqa: BLE001 - show any storage failure to the doctor
             messagebox.showerror("Not saved", str(exc))
@@ -512,6 +529,60 @@ class MainWorkspaceFrame(ctk.CTkScrollableFrame):
         )
         if paths:
             self.parse_files(list(paths))
+
+    # ------------------------------------------------------ history import
+    def import_history(self, paths: list[str] | None = None) -> None:
+        """Pick a photo / PDF of a written history and let the offline AI read it."""
+        if self.import_handle is not None:
+            self.app.notify("Still reading the previous page — please wait.", "info")
+            return
+        if paths is None:
+            paths = list(filedialog.askopenfilenames(
+                title="Choose a photo or PDF of the patient's history",
+                filetypes=[("Photo or PDF", "*.jpg *.jpeg *.png *.pdf"),
+                           ("Images", "*.jpg *.jpeg *.png"), ("PDF", "*.pdf")]))
+        if not paths:
+            return
+        self.import_handle = self.app.controller.import_history_async(paths, self.app.events)
+        self.sheet_form.import_btn.configure(state="disabled", text="⏳ Reading page…")
+        self.app.notify("Reading the page on this computer… about 1–2 minutes. You can keep "
+                        "typing meanwhile.", "info", 6000)
+
+    def _on_import_event(self, ev: WorkerEvent) -> None:
+        if ev.type == EventType.STATUS_UPDATE and isinstance(ev.payload, str):
+            self.sheet_form.import_btn.configure(text="⏳ Reading page…")
+            return
+        if ev.type not in (EventType.TASK_COMPLETE, EventType.TASK_ERROR):
+            return
+        self.import_handle = None
+        self.sheet_form.import_btn.configure(state="normal", text="📷 Fill from photo / PDF…")
+        if ev.type == EventType.TASK_ERROR:
+            if not ev.payload.get("cancelled"):
+                self.app.notify(ev.payload["message"], "error", 8000)
+            return
+        result: ImportedHistory = ev.payload
+        if ask_import_review(self, result):
+            self.apply_import(result)
+
+    def apply_import(self, result: ImportedHistory) -> list[str]:
+        """Put an imported history into the form (adds to what is typed; never erases)."""
+        merged, changed = merge_into(self.sheet_form.get_sheet(), result.sheet)
+        self.sheet_form.set_sheet(merged)
+        if result.patient_name and not self.name_entry.get().strip():
+            self.name_entry.insert(0, result.patient_name)
+            changed.insert(0, "Name")
+        if result.age and not self.age_entry.get().strip():
+            self.age_entry.insert(0, result.age)
+            changed.insert(0, "Age")
+        if result.sex and result.sex in SEX_OPTIONS and self.sex_var.get() == SEX_OPTIONS[0]:
+            self.sex_var.set(result.sex)
+        self._refresh_state()
+        if changed:
+            self.app.notify("Filled from the page: " + ", ".join(changed) + ". Please check "
+                            "every field — the AI can misread handwriting.", "success", 8000)
+        else:
+            self.app.notify("Nothing new on the page — the form already had all of it.", "info")
+        return changed
 
     def parse_files(self, paths: list[str]) -> None:
         """Start background parsing of ``paths``."""
@@ -588,6 +659,7 @@ class MainWorkspaceFrame(ctk.CTkScrollableFrame):
         self.new_case(confirm=False)
         self.case_id = case["id"]
         self.case_code = case["case_code"]
+        self._set_entry(self.name_entry, case.get("patient_name") or "")
         self._set_entry(self.age_entry, "" if case["age"] is None else str(case["age"]))
         self.sex_var.set(case["sex"] if case["sex"] in SEX_OPTIONS else SEX_OPTIONS[0])
         if s1:
@@ -680,3 +752,16 @@ class MainWorkspaceFrame(ctk.CTkScrollableFrame):
         panel.set_status("Error", "status_err")
         panel.append(f"\n\n[Error] {payload['message']}")
         messagebox.showerror("Analysis failed", payload["message"])
+
+
+def ask_import_review(parent: Any, result: ImportedHistory) -> bool:
+    """Show what the AI read from the page and ask before filling the form."""
+    lines = result.summary_lines()
+    preview = "\n".join(f"• {ln}" for ln in lines[:14])
+    if len(lines) > 14:
+        preview += f"\n… and {len(lines) - 14} more"
+    return messagebox.askyesno(
+        "Fill the form from this page?",
+        "The offline AI read this from the page:\n\n" + preview +
+        "\n\nAdd it to the form? (Nothing you typed is erased.) Check every field "
+        "afterwards — handwriting can be misread.", parent=parent)

@@ -68,9 +68,14 @@ def _segmented(master: Any, values: tuple[str, ...], width: int = 210) -> ctk.CT
 class CaseSheetForm(ctk.CTkFrame):
     """Tabbed History & Clinical Examination form (sections 1–10)."""
 
-    def __init__(self, master: Any, suggest: SuggestFn) -> None:
-        """Build all tabs. ``suggest(field, fragment)`` powers autocomplete."""
+    def __init__(self, master: Any, suggest: SuggestFn,
+                 on_import: Callable[[], None] | None = None) -> None:
+        """Build all tabs. ``suggest(field, text)`` powers autocomplete.
+
+        ``on_import`` (optional) is called by the "history from photo / PDF" button.
+        """
         super().__init__(master, fg_color="transparent")
+        self.on_import = on_import
         self.grid_columnconfigure(0, weight=1)
         self.suggest = suggest
         self.texts: dict[str, ctk.CTkTextbox | ctk.CTkEntry] = {}
@@ -136,8 +141,19 @@ class CaseSheetForm(ctk.CTkFrame):
 
     def _build_history(self, tab: ctk.CTkFrame) -> None:
         tab.grid_columnconfigure((0, 1), weight=1)
-        field_label(tab, "2. Past history — H/O operation / hospitalisation / illnesses").grid(
-            row=0, column=0, columnspan=2, sticky="w")
+        top = ctk.CTkFrame(tab, fg_color="transparent")
+        top.grid(row=0, column=0, columnspan=2, sticky="ew")
+        top.grid_columnconfigure(0, weight=1)
+        field_label(top, "2. Past history — H/O operation / hospitalisation / illnesses").grid(
+            row=0, column=0, sticky="w")
+        self.import_btn = ctk.CTkButton(
+            top, text="📷 Fill from photo / PDF…", width=190,
+            command=lambda: self.on_import() if self.on_import else None,
+            **{**T.secondary_button_kwargs(), "font": T.font_caption(), "height": 26})
+        self.import_btn.grid(row=0, column=1, sticky="e")
+        tooltip(self.import_btn, "Take a photo of a handwritten or printed history page (or "
+                                 "choose a PDF). The offline AI reads it and fills this form "
+                                 "for you to check. Nothing is uploaded.")
         self._textbox(tab, "past_history", height=50).grid(row=1, column=0, columnspan=2,
                                                             sticky="ew")
         chip_grid(tab, COMORBIDITIES, lambda v: self._append("past_history", v),

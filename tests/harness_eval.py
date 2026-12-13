@@ -322,6 +322,15 @@ def run_case(controller: Any, vignette: dict[str, Any], workdir: Path,
     return res
 
 
+def _save(results: list[CaseResult], model: str, report: Path, raw: Path) -> None:
+    """Write the scorecard and raw outputs (called after every case)."""
+    report.parent.mkdir(parents=True, exist_ok=True)
+    report.write_text(render_report(results, model), encoding="utf-8")
+    raw.parent.mkdir(parents=True, exist_ok=True)
+    raw.write_text(json.dumps([asdict(r) | {"passed": r.passed} for r in results], indent=2),
+                   encoding="utf-8")
+
+
 def main(argv: list[str] | None = None) -> int:
     """CLI entry point; returns 0 if every vignette passed."""
     from src.config import AppConfig, ConfigManager
@@ -349,6 +358,8 @@ def main(argv: list[str] | None = None) -> int:
         print("No vignettes matched.")
         return 2
 
+    report = Path(args.report)
+    raw = RESULTS_DIR / f"run_{datetime.now():%Y%m%d_%H%M%S}.json"
     with tempfile.TemporaryDirectory() as tmp:
         workdir = Path(tmp)
         controller = AppController(
@@ -367,15 +378,10 @@ def main(argv: list[str] | None = None) -> int:
             print(f"    {'PASS' if r.passed else 'FAIL'}"
                   f"{' — ' + r.error if r.error else ''}")
             results.append(r)
+            _save(results, cfg.ollama_model, report, raw)  # survive interruptions
         controller.shutdown()
 
-    report = Path(args.report)
-    report.parent.mkdir(parents=True, exist_ok=True)
-    report.write_text(render_report(results, cfg.ollama_model), encoding="utf-8")
-    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    raw = RESULTS_DIR / f"run_{datetime.now():%Y%m%d_%H%M%S}.json"
-    raw.write_text(json.dumps([asdict(r) | {"passed": r.passed} for r in results], indent=2),
-                   encoding="utf-8")
+    _save(results, cfg.ollama_model, report, raw)
     print(f"Scorecard: {report}\nRaw outputs: {raw}")
     return 0 if all(r.passed for r in results) else 1
 

@@ -34,6 +34,21 @@ That's all: open **ClinAssist AI** from the desktop. No administrator password, 
 If the download was interrupted, click **Start → ClinAssist AI – Repair AI setup**; it resumes.
 Needs Windows 10/11 64-bit, 16 GB RAM recommended, 12 GB free disk.
 
+### New in v1.2
+- **Symptom library (about 430 symptoms and 110 examination signs, all systems):** type
+  `h/o f` and pick from fever, frontal headache, fearfulness, foul-smelling sputum … (the
+  body system is shown next to each). Two words narrow it down: `chest p` → chest pain.
+  Your own past phrases are always listed first. Examination boxes suggest signs
+  (`bilateral basal c` → bilateral basal crepitations).
+- **Fill the history from a photo or PDF:** History tab → **📷 Fill from photo / PDF…**.
+  The offline AI reads the page (about 1 minute), shows what it read, and on your OK adds
+  it to the form without erasing anything you typed. Photos are never sent to the cloud.
+  Always check the fields: handwriting can be misread.
+- **Patient name** above age, for finding cases in History. It is saved only on this
+  computer and is removed from everything the AI sees, from cloud requests, from
+  autocomplete and from the training export (even when typed inside the notes or printed
+  on a lab report).
+
 ### Time-savers and feedback (v1.1)
 - **One tab for the essentials:** complaints + vitals + automatic NEWS2/qSOFA on the first
   tab; history and examination are optional tabs. Step 2 and the final-diagnosis box

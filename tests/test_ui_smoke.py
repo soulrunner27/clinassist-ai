@@ -398,3 +398,49 @@ def test_history_study_mode_and_review_window(app) -> None:
     win.zoom(2)
     assert win.font_size == 15
     win.destroy()
+
+
+def test_v12_name_above_age_and_saved_locally(app) -> None:
+    ws = app.views["workspace"]
+    assert int(ws.name_entry.grid_info()["row"]) < int(ws.age_entry.grid_info()["row"])
+    assert ws.name_entry.master is ws.age_entry.master
+    ws.name_entry.insert(0, "Test Patient")
+    assert ws.has_unsaved_input()
+    assert ws.collect_step1()["patient_name"] == "Test Patient"
+    ws.new_case(confirm=False)
+    assert ws.name_entry.get() == ""
+
+
+def test_v12_library_autocomplete_replaces_last_word_only(app) -> None:
+    from src.ui.autocomplete import Autocomplete
+
+    ws = app.views["workspace"]
+    box = ws.sheet_form.texts["chief_complaints"]
+    ac = next(a for a in Autocomplete._instances if a.widget is box)
+    box.insert("1.0", "h/o f")
+    box._textbox.mark_set("insert", "end-1c")
+    ac.refresh()
+    labels = [s.label for s in ac.items]
+    assert any(lbl.strip().startswith("fever") for lbl in labels)
+    assert any("frontal headache" in lbl for lbl in labels)
+    choice = next(s for s in ac.items if s.text == "frontal headache")
+    ac.accept(choice)
+    assert box.get("1.0", "end-1c") == "h/o frontal headache"
+    ac.hide()
+
+
+def test_v12_import_fills_form_without_erasing(app) -> None:
+    from src.core.history_import import parse_import
+    from tests.test_v12_features import GOOD_REPLY
+
+    ws = app.views["workspace"]
+    ws.sheet_form._set("chief_complaints", "Vomiting x 1 day")
+    ws.age_entry.insert(0, "50")
+    changed = ws.apply_import(parse_import(GOOD_REPLY))
+    sheet = ws.sheet_form.get_sheet()
+    assert sheet.chief_complaints.startswith("Vomiting x 1 day\nFever with chills")
+    assert sheet.vitals["temp"] == "102" and sheet.general_signs["pallor"] == "Present"
+    assert ws.age_entry.get() == "50"  # typed age kept
+    assert ws.name_entry.get() == "Ramesh Kumar" and ws.sex_var.get() == "Male"
+    assert "Name" in changed and "Chief complaints" in changed
+    assert ws.sheet_form.import_btn.cget("state") == "normal"

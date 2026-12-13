@@ -15,9 +15,10 @@ from typing import Any, ClassVar
 import customtkinter as ctk
 
 from src.core.phrase_index import current_fragment
+from src.core.symptom_library import Suggestion
 from src.ui.theme import ThemeConfig as T
 
-SuggestFn = Callable[[str, str], list[str]]
+SuggestFn = Callable[[str, str], list[Any]]  # (field, text before cursor) -> str | Suggestion
 
 _IGNORED_KEYS = {
     "Up", "Down", "Left", "Right", "Return", "KP_Enter", "Escape", "Tab", "Shift_L",
@@ -32,7 +33,7 @@ class Autocomplete:
     _instances: ClassVar[list[Autocomplete]] = []
 
     def __init__(self, widget: ctk.CTkEntry | ctk.CTkTextbox, field: str,
-                 suggest: SuggestFn, max_items: int = 6) -> None:
+                 suggest: SuggestFn, max_items: int = 12) -> None:
         """Bind to ``widget``; ``suggest(field, fragment)`` returns phrases."""
         self.widget = widget
         self.field = field
@@ -42,7 +43,7 @@ class Autocomplete:
         self.inner: tk.Text | tk.Entry = widget._textbox if self.is_text else widget._entry  # noqa: SLF001
         self.popup: tk.Toplevel | None = None
         self.listbox: tk.Listbox | None = None
-        self.items: list[str] = []
+        self.items: list[Suggestion] = []
         self._hide_job: str | None = None
         Autocomplete._instances.append(self)
 
@@ -86,8 +87,11 @@ class Autocomplete:
 
     def refresh(self) -> None:
         """Recompute suggestions for the current fragment."""
-        frag = self.fragment()
-        items = self.suggest(self.field, frag) if frag.strip() else []
+        before = self._text_before_cursor()
+        frag = current_fragment(before)
+        raw = self.suggest(self.field, before) if frag.strip() else []
+        items = [s if isinstance(s, Suggestion) else Suggestion(str(s), str(s), len(frag))
+                 for s in raw]
         if items:
             self.show(items[: self.max_items])
         else:
@@ -142,19 +146,20 @@ class Autocomplete:
         return None
 
     # ------------------------------------------------------------ accept
-    def accept(self, phrase: str) -> None:
-        """Replace the current fragment with ``phrase``."""
-        frag = self.fragment()
+    def accept(self, choice: Suggestion | str) -> None:
+        """Replace the typed fragment (or just the last word for library terms)."""
+        if not isinstance(choice, Suggestion):
+            choice = Suggestion(choice, choice, len(self.fragment()))
+        n, phrase = choice.replace, choice.text
         if self.is_text:
-            start = f"insert - {len(frag)} chars"
-            self.inner.delete(start, "insert")
+            self.inner.delete(f"insert - {n} chars", "insert")
             self.inner.insert("insert", phrase)
             self.inner.see("insert")
         else:
             pos = self.inner.index("insert")
-            self.inner.delete(pos - len(frag), pos)
-            self.inner.insert(pos - len(frag), phrase)
-            self.inner.icursor(pos - len(frag) + len(phrase))
+            self.inner.delete(pos - n, pos)
+            self.inner.insert(pos - n, phrase)
+            self.inner.icursor(pos - n + len(phrase))
         self.hide()
         self.inner.focus_set()
         self.inner.event_generate("<<AutocompleteAccepted>>")
@@ -174,7 +179,7 @@ class Autocomplete:
                 return self.inner.winfo_rootx() + x, self.inner.winfo_rooty() + y + h + 2
         return self.widget.winfo_rootx(), self.widget.winfo_rooty() + self.widget.winfo_height()
 
-    def show(self, items: list[str]) -> None:
+    def show(self, items: list[Suggestion]) -> None:
         """Display ``items`` under the cursor."""
         self._cancel_hide()
         self.items = items
@@ -199,9 +204,9 @@ class Autocomplete:
                                highlightcolor=colors["border"])
         self.listbox.delete(0, "end")
         for it in items:
-            self.listbox.insert("end", f"  {it}  ")
-        self.listbox.configure(height=len(items))
-        width_chars = max(28, min(70, max(len(i) for i in items) + 4))
+            self.listbox.insert("end", f"  {it.label}  ")
+        self.listbox.configure(height=min(len(items), 12))
+        width_chars = max(28, min(80, max(len(i.label) for i in items) + 4))
         self.listbox.configure(width=width_chars)
         x, y = self._anchor_xy()
         self.popup.update_idletasks()

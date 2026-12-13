@@ -16,7 +16,7 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 _MIGRATIONS: dict[int, str] = {
     1: """
@@ -74,6 +74,11 @@ _MIGRATIONS: dict[int, str] = {
         UNIQUE (field, phrase_key)
     );
     CREATE INDEX IF NOT EXISTS idx_phrases_field ON phrases(field);
+    """,
+    # v3: optional patient name, kept ONLY in this local database. It is never put
+    # into AI prompts, cloud requests, the phrase library or the training export.
+    3: """
+    ALTER TABLE cases ADD COLUMN patient_name TEXT NOT NULL DEFAULT '';
     """,
 }
 

@@ -35,6 +35,8 @@ def format_case_row(row: dict[str, Any]) -> dict[str, str]:
     date = created.replace("T", " ")[:16]
     age = row.get("age")
     demo = f"{age if age is not None else '?'} · {row.get('sex') or '?'}"
+    if (row.get("patient_name") or "").strip():
+        demo = f"{row['patient_name'].strip()} · {demo}"
     dx = (row.get("probable_diagnosis") or "—").strip() or "—"
     if len(dx) > 60:
         dx = dx[:57] + "…"
@@ -77,7 +79,7 @@ class HistoryFrame(ctk.CTkFrame):
         bar.grid(row=1, column=0, sticky="ew", padx=24, pady=(0, 12))
         bar.grid_columnconfigure(0, weight=1)
         self.search_entry = ctk.CTkEntry(
-            bar, placeholder_text="Search case code, working diagnosis or symptoms…",
+            bar, placeholder_text="Search name, case code, diagnosis or symptoms…",
             **T.input_kwargs())
         self.search_entry.grid(row=0, column=0, sticky="ew")
         self.search_entry.bind("<KeyRelease>", lambda _e: self._schedule_search())

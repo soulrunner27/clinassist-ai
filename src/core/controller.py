@@ -7,6 +7,7 @@ via :class:`~src.core.worker.TaskRunner` and reports back through a
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import logging
 import queue
@@ -25,9 +26,11 @@ from src.ai.prompts import (
 )
 from src.config import AppConfig, ConfigManager
 from src.core.case_sheet import CaseSheet
-from src.core.deidentifier import DeidentificationResult
+from src.core.deidentifier import DeidentificationResult, redact_name
+from src.core.history_import import ImportedHistory, parse_import
 from src.core.investigations import Investigations
-from src.core.phrase_index import PhraseIndex
+from src.core.phrase_index import PhraseIndex, current_fragment
+from src.core.symptom_library import Suggestion, merge_suggestions
 from src.core.worker import TaskContext, TaskHandle, TaskRunner, WorkerEvent
 from src.db.case_repository import CaseRepository
 from src.docs_parser.pdf_extractor import AttachmentBatch, PDFExtractor
@@ -38,6 +41,8 @@ TASK_SERVICES = "services"
 TASK_STEP1 = "step1"
 TASK_STEP2 = "step2"
 TASK_PARSE = "parse"
+TASK_IMPORT_HISTORY = "import_history"
+MAX_IMPORT_IMAGES = 4  # pages per import (keeps the local model within memory)
 TASK_SEARCH = "search"
 TASK_TEST_CONNECTION = "test_connection"
 
@@ -86,8 +91,18 @@ class AppController:
             logger.exception("Could not load phrase library")
 
     def suggest(self, fld: str, fragment: str, limit: int = 6) -> list[str]:
-        """Return autocomplete suggestions (in-memory, safe on the UI thread)."""
-        return self.phrases.suggest(fld, fragment, limit)
+        """Return the doctor's past phrases matching ``fragment`` (in-memory, UI-safe)."""
+        return self.phrases.suggest(fld, current_fragment(fragment), limit)
+
+    def suggest_items(self, fld: str, text_before_cursor: str,
+                      limit: int = 12) -> list[Suggestion]:
+        """Past phrases + built-in symptom / sign library for the text being typed.
+
+        ``"h/o f"`` offers fever, frontal headache, fearfulness … from every system.
+        """
+        fragment = current_fragment(text_before_cursor)
+        phrases = self.phrases.suggest(fld, fragment, 6) if fragment.strip() else []
+        return merge_suggestions(text_before_cursor, fld, phrases, fragment, limit)
 
     def learn_phrases(self, texts: dict[str, str]) -> None:
         """Persist phrases from ``{field: text}`` and add them to the live index."""
@@ -167,10 +182,12 @@ class AppController:
     ) -> DeidentificationResult:
         """De-identify the exact Step 2 case text that would be sent to the cloud."""
         batch = batch or AttachmentBatch()
+        name = self._patient_name(case_id)
         evidence = combine_evidence((investigations or Investigations()).to_prompt_text(),
                                     batch.combined_text)
         _, user_prompt = build_step2_prompts(
-            self.build_step1_context(case_id), evidence, deeper_notes, 0
+            self.build_step1_context(case_id), redact_name(evidence, name),
+            redact_name(deeper_notes, name), 0
         )
         return self.preview_cloud_payload(user_prompt)
 
@@ -211,7 +228,18 @@ class AppController:
                 probable_diagnosis=str(case_data.get("probable_diagnosis") or ""),
             )
         data.validate()
+        name = str(case_data.get("patient_name") or "")
+        if name.strip():  # the name stays local: scrub it if it was typed into the notes
+            data = dataclasses.replace(data, **{
+                f: redact_name(getattr(data, f), name)
+                for f in ("symptoms", "exam_findings", "probable_diagnosis", "case_sheet_text")})
         return data
+
+    def _patient_name(self, case_id: int) -> str:
+        try:
+            return str(self.repository.get_case(int(case_id)).get("patient_name") or "")
+        except Exception:  # noqa: BLE001 - a missing name must never block the analysis
+            return ""
 
     def run_step1_async(
         self, case_data: dict[str, Any], out_queue: EventQueue, cloud_confirmed: bool = False
@@ -229,6 +257,7 @@ class AppController:
         data = self.validate_step1(case_data)
         sheet = self.case_sheet_from(case_data)
         case_id = case_data.get("case_id")
+        patient_name = str(case_data.get("patient_name") or "").strip()  # local only
         repo, engine = self.repository, self.engine
 
         def _task(ctx: TaskContext) -> dict[str, Any]:
@@ -237,10 +266,12 @@ class AppController:
                 case = repo.get_case(int(case_id))
             else:
                 case = repo.create_case(data.age, data.sex)
+            repo.set_patient_name(case["id"], patient_name)  # never sent to the AI
             ctx.emit_status({"event": "case_ready", "case_id": case["id"],
                              "case_code": case["case_code"]})
             # Learn the doctor's phrases first, so they are kept even if the AI fails.
-            self.learn_phrases(sheet.phrases())
+            self.learn_phrases({k: redact_name(v, patient_name)
+                                for k, v in sheet.phrases().items()})
             ctx.emit_status("Generating differential diagnosis…")
             parts: list[str] = []
             for chunk in engine.stream_step1(data, ctx.cancel_event, cloud_confirmed):
@@ -272,6 +303,36 @@ class AppController:
             return extractor.process_attachments(paths)
 
         return self.runner.start(TASK_PARSE, _task, out_queue)
+
+    def import_history_async(
+        self, file_paths: list[str | Path], out_queue: EventQueue
+    ) -> TaskHandle:
+        """Read a written history (photo / PDF) into the case sheet, off the UI thread.
+
+        Uses the local model only. Completes with an :class:`ImportedHistory` for
+        the doctor to review before it goes into the form.
+        """
+        extractor, engine = self.extractor, self.engine
+        paths = [Path(p) for p in file_paths]
+
+        def _task(ctx: TaskContext) -> ImportedHistory:
+            ctx.emit_status(f"Opening {len(paths)} page(s)…")
+            batch = extractor.process_attachments(paths)
+            if batch.errors and not any(d.ok for d in batch.documents):
+                raise ValueError("Could not open the file: " + "; ".join(batch.errors))
+            text, images = batch.combined_text, batch.images_b64[:MAX_IMPORT_IMAGES]
+            if not text.strip() and not images:
+                raise ValueError("Nothing readable was found in the file.")
+            ctx.emit_status("The offline AI is reading the page… (about 1–2 minutes)")
+            reply = engine.read_history_page(text, images, ctx.cancel_event)
+            ctx.raise_if_cancelled()
+            result = parse_import(reply)
+            if result.is_empty():
+                raise ValueError("No history could be read from this page. Try a clearer "
+                                 "photo, taken straight from above in good light.")
+            return result
+
+        return self.runner.start(TASK_IMPORT_HISTORY, _task, out_queue)
 
     # ----------------------------------------------------------- step 2
     def build_step1_context(self, case_id: int) -> dict[str, Any]:
@@ -331,12 +392,15 @@ class AppController:
                 ctx.emit_status("Reading lab reports…")
                 batch = extractor.process_attachments(list(attachments))
             ctx.raise_if_cancelled()
-            self.learn_phrases(inv.phrases() | {"step2_notes": deeper_notes})
+            name = self._patient_name(int(case_id))  # lab PDFs often print the name
+            self.learn_phrases({k: redact_name(v, name) for k, v in
+                                (inv.phrases() | {"step2_notes": deeper_notes}).items()})
             ctx.emit_status("Updating differential with new evidence…")
             lab_text = batch.combined_text
-            evidence = combine_evidence(inv.to_prompt_text(), lab_text)
+            evidence = redact_name(combine_evidence(inv.to_prompt_text(), lab_text), name)
             parts: list[str] = []
-            for chunk in engine.stream_step2(context, evidence, deeper_notes, batch.images_b64,
+            for chunk in engine.stream_step2(context, evidence, redact_name(deeper_notes, name),
+                                             batch.images_b64,
                                              ctx.cancel_event, cloud_confirmed):
                 ctx.raise_if_cancelled()
                 parts.append(chunk)
@@ -367,6 +431,10 @@ class AppController:
     def delete_case(self, case_id: int) -> bool:
         """Delete a case and its records."""
         return self.repository.delete_case(case_id)
+
+    def set_patient_name(self, case_id: int, name: str) -> None:
+        """Save/change the patient's name for a case (local database only)."""
+        self.repository.set_patient_name(int(case_id), name)
 
     def set_final_diagnosis(self, case_id: int, diagnosis: str) -> None:
         """Save the doctor-confirmed final diagnosis (training label) and learn it."""
@@ -399,6 +467,7 @@ class AppController:
         lines = [
             f"# Clinical Reasoning Report — {case['case_code']}",
             "",
+            *([f"- **Patient:** {case['patient_name']}"] if case.get("patient_name") else []),
             f"- **Age / Sex:** {case['age'] if case['age'] is not None else '—'} / "
             f"{case['sex'] or '—'}",
             f"- **Status:** {case['status']}",
