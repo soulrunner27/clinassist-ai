@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+import tkinter as tk
 from collections.abc import Callable
 from typing import Any
 
@@ -146,6 +147,10 @@ def field_label(master: Any, text: str) -> ctk.CTkLabel:
                         text_color=T.color("text_muted"))
 
 
+VIEW_LIST = "Diagnosis list"
+VIEW_FULL = "Full analysis"
+
+
 class OutputPanel(ctk.CTkFrame):
     """Streamed AI output with status, progress, disclaimer and utility buttons."""
 
@@ -158,10 +163,19 @@ class OutputPanel(ctk.CTkFrame):
         on_stop: Callable[[], None],
         height: int = 280,
         expected_chars: int = 3500,
+        summarize: Callable[[str], str] | None = None,
     ) -> None:
-        """Build the panel; callbacks run on the UI thread."""
+        """Build the panel; callbacks run on the UI thread.
+
+        ``summarize(full_text)`` returns the short "diagnosis list" view (``""`` when no
+        list can be found, in which case the full analysis is shown instead).
+        """
         super().__init__(master, **T.card_kwargs())
         self.grid_columnconfigure(0, weight=1)
+        self.summarize = summarize
+        self.full_height = height
+        self._full = ""
+        self._render_job: str | None = None
 
         head = ctk.CTkFrame(self, fg_color="transparent")
         head.grid(row=0, column=0, sticky="ew", padx=T.CARD_PADX, pady=(T.CARD_PADY, 4))
@@ -171,6 +185,20 @@ class OutputPanel(ctk.CTkFrame):
         self.status = ctk.CTkLabel(head, text="Idle", font=T.font_caption(),
                                    text_color=T.color("text_muted"))
         self.status.grid(row=0, column=1, sticky="e", padx=(8, 0))
+        self.view_var = ctk.StringVar(value=VIEW_LIST if summarize else VIEW_FULL)
+        self.view_toggle: ctk.CTkSegmentedButton | None = None
+        if summarize is not None:
+            self.view_toggle = ctk.CTkSegmentedButton(
+                head, values=[VIEW_LIST, VIEW_FULL], variable=self.view_var, height=28,
+                font=T.font_caption(), selected_color=T.color("accent"),
+                selected_hover_color=T.color("accent_hover"),
+                unselected_color=T.color("bg_surface_alt"),
+                unselected_hover_color=T.color("border"), text_color=T.color("text_primary"),
+                command=lambda _v: self._render())
+            self.view_toggle.grid(row=0, column=2, sticky="e", padx=(12, 0))
+            tooltip(self.view_toggle, "Diagnosis list: just the ranked diagnoses. Full analysis: "
+                                      "the AI's reasoning, evidence for and against, red flags "
+                                      "and suggested tests.")
 
         self.progress_row = ctk.CTkFrame(self, fg_color="transparent")
         self.progress_row.grid(row=1, column=0, sticky="ew", padx=T.CARD_PADX)
@@ -234,6 +262,7 @@ class OutputPanel(ctk.CTkFrame):
             self.progress.stop()
             self.progress_row.grid_remove()
             self.stop_btn.configure(state="disabled")
+            self._render()  # final list (or full text if no list was found)
         if status:
             self.set_status(status)
 
@@ -263,16 +292,72 @@ class OutputPanel(ctk.CTkFrame):
 
     def clear(self) -> None:
         """Remove all output text."""
+        self._full = ""
+        self._show("")
+
+    def showing_list(self) -> bool:
+        """True when the short diagnosis-list view is selected."""
+        return self.summarize is not None and self.view_var.get() == VIEW_LIST
+
+    def _show(self, text: str) -> None:
         self.text.configure(state="normal")
         self.text.delete("1.0", "end")
+        self.text.insert("end", text)
         self.text.configure(state="disabled")
 
+    def list_view_text(self) -> str:
+        """What the diagnosis-list view shows for the current answer."""
+        if self.summarize is None:
+            return self._full
+        short = self.summarize(self._full)
+        if not short:
+            if self._busy:
+                return ("The diagnosis list will appear here as soon as the AI writes it…\n\n"
+                        "(Click “Full analysis” to watch the whole answer being written.)")
+            if not self._full.strip():
+                return ""
+            # Never hide an answer: no list found → show everything.
+            return ("[No diagnosis list found in this answer — showing the full analysis.]\n\n"
+                    + self._full)
+        errors = [ln for ln in self._full.splitlines() if ln.startswith("[Error]")]
+        tail = "\n\n" + "\n".join(errors) if errors else ""
+        more = ("" if self._busy else
+                "\n\n▸ Reasons, evidence for/against, red flags and suggested tests: "
+                "click “Full analysis” above.")
+        return short + tail + more
+
+    def _render(self) -> None:
+        """Redraw the textbox for the selected view."""
+        if self._render_job is not None:
+            try:
+                self.after_cancel(self._render_job)
+            except tk.TclError:
+                pass
+            self._render_job = None
+        if self.showing_list():
+            shown = self.list_view_text()
+            self._show(shown)
+            if not shown.startswith("[No diagnosis list"):
+                # fit the short list instead of a tall, mostly empty box
+                rows = shown.count("\n") + 2
+                self.text.configure(height=max(100, min(self.full_height, rows * 17)))
+                return
+        else:
+            self._show(self._full)
+            self.text.see("end" if self._busy else "1.0")
+        self.text.configure(height=self.full_height)
+
     def append(self, chunk: str) -> None:
-        """Append a streamed chunk and keep the view scrolled to the end."""
-        self.text.configure(state="normal")
-        self.text.insert("end", chunk)
-        self.text.see("end")
-        self.text.configure(state="disabled")
+        """Append a streamed chunk (the list view refreshes a few times a second)."""
+        self._full += chunk
+        if self.showing_list():
+            if self._render_job is None:
+                self._render_job = self.after(300, self._render)
+        else:
+            self.text.configure(state="normal")
+            self.text.insert("end", chunk)
+            self.text.see("end")
+            self.text.configure(state="disabled")
         if self._busy:
             if not self._chars:
                 self.progress.stop()
@@ -282,12 +367,12 @@ class OutputPanel(ctk.CTkFrame):
 
     def set_text(self, text: str) -> None:
         """Replace the output with ``text``."""
-        self.clear()
-        self.append(text)
+        self._full = text
+        self._render()
 
     def get_text(self) -> str:
-        """Return the current output text."""
-        return self.text.get("1.0", "end").rstrip()
+        """Return the full AI answer (whichever view is shown)."""
+        return self._full.rstrip()
 
 
 class CloudConfirmDialog(ctk.CTkToplevel):

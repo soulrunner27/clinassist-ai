@@ -34,6 +34,19 @@ That's all: open **ClinAssist AI** from the desktop. No administrator password, 
 If the download was interrupted, click **Start → ClinAssist AI – Repair AI setup**; it resumes.
 Needs Windows 10/11 64-bit, 16 GB RAM recommended, 12 GB free disk.
 
+### New in v1.3
+- **Diagnosis list first:** each AI answer box now shows only the ranked differential
+  (diagnosis and likelihood), plus one "⚠ Must not miss" line. Click **Full analysis**
+  in the box's header to read the critique, evidence for and against, red flags and
+  suggested tests. Copy and Export always include the full analysis.
+- **Can't-miss checklist:** Step 1 now gives the AI a list of standard dangerous
+  diagnoses for the presenting complaint (chest pain, headache, abdominal pain,
+  pregnancy, bites and poisoning, and more), so they are not forgotten. Negated
+  findings ("no chest pain") do not trigger it.
+- **No more blank answers:** if the AI occasionally returns an empty answer, the app
+  retries automatically; if it is empty again you get a clear message instead of a
+  blank box.
+
 ### New in v1.2
 - **Symptom library (about 430 symptoms and 110 examination signs, all systems):** type
   `h/o f` and pick from fever, frontal headache, fearfulness, foul-smelling sputum … (the

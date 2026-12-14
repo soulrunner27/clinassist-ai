@@ -444,3 +444,33 @@ def test_v12_import_fills_form_without_erasing(app) -> None:
     assert ws.name_entry.get() == "Ramesh Kumar" and ws.sex_var.get() == "Male"
     assert "Name" in changed and "Chief complaints" in changed
     assert ws.sheet_form.import_btn.cget("state") == "normal"
+
+
+def test_output_panel_list_view_and_full_analysis_toggle(app) -> None:
+    from src.ui.widgets import VIEW_FULL, VIEW_LIST
+    from tests.test_answer_summary import STEP1
+
+    panel = app.views["workspace"].out1
+    shown = lambda: panel.text.get("1.0", "end").strip()  # noqa: E731
+    assert panel.view_var.get() == VIEW_LIST
+
+    panel.set_busy(True)
+    panel.append("## 1. Critique\n- thinking\n")
+    app.update()
+    assert "will appear here" in panel.list_view_text()
+    panel.append(STEP1[STEP1.index("## 2."):])
+    panel.set_busy(False)
+    assert shown().startswith("DIFFERENTIAL DIAGNOSIS") and "Full analysis" in shown()
+    assert "ECG within" not in shown()
+    assert "ECG within" in panel.get_text()  # copy/export always get everything
+
+    panel.view_var.set(VIEW_FULL)
+    panel._render()
+    assert "ECG within" in shown() and "## 1. Critique" in shown()
+    panel.view_var.set(VIEW_LIST)
+    panel._render()
+
+    panel.set_text("Unformatted answer without any list.\n[Error] Connection lost")
+    assert "No diagnosis list found" in shown() and "Connection lost" in shown()
+    panel.clear()
+    assert shown() == ""

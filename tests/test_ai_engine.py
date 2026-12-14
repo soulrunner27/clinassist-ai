@@ -108,7 +108,7 @@ def test_step1_prompt_has_anti_anchoring_and_sections() -> None:
     system, user = build_step1_prompts(STEP1)
     assert ANTI_ANCHORING_INSTRUCTION in system
     assert "sycophantic" in system and "CONTRADICTS" in system
-    assert "AT LEAST TWO" in system
+    assert "THREE TO SIX" in system
     assert "ALWAYS include the doctor's" in system and "A false alarm is safer" in system
     for s in STEP1_SECTIONS:
         assert s in system
@@ -289,6 +289,35 @@ def test_engine_routes_to_ollama_and_appends_disclaimer() -> None:
     assert sess.posts[0]["json"]["model"] == "medgemma2:26b"
     assert ANTI_ANCHORING_INSTRUCTION in sess.posts[0]["json"]["messages"][0]["content"]
     assert engine.model_name == "ollama:medgemma2:26b"
+
+
+class SequenceSession(FakeSession):
+    """Returns a different fake response for each POST."""
+
+    def __init__(self, responses: list[FakeResponse]) -> None:
+        super().__init__()
+        self._responses = responses
+
+    def post(self, url: str, **kw: Any) -> FakeResponse:
+        self.posts.append({"url": url, **kw})
+        return self._responses[len(self.posts) - 1]
+
+
+def test_engine_retries_empty_answer_without_thinking() -> None:
+    sess = SequenceSession([FakeResponse(lines=ollama_lines("  ", "\n")),
+                            FakeResponse(lines=ollama_lines("## 1. Critique"))])
+    engine = AIEngine(AppConfig(), ollama=OllamaClient(session=sess))  # type: ignore[arg-type]
+    out = "".join(engine.stream_step1(STEP1))
+    assert "## 1. Critique" in out and out.endswith(DISCLAIMER_FOOTER)
+    assert "think" not in sess.posts[0]["json"] and sess.posts[1]["json"]["think"] is False
+
+
+def test_engine_empty_answer_twice_is_an_error_not_a_blank() -> None:
+    sess = SequenceSession([FakeResponse(lines=ollama_lines("")),
+                            FakeResponse(lines=ollama_lines(""))])
+    engine = AIEngine(AppConfig(), ollama=OllamaClient(session=sess))  # type: ignore[arg-type]
+    with pytest.raises(OllamaError, match="empty answer"):
+        list(engine.stream_step1(STEP1))
 
 
 def test_engine_step2_ollama_sends_images() -> None:

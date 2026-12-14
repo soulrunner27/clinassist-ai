@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Any
 import customtkinter as ctk
 
 from src.config import ALLOWED_ATTACHMENT_EXTENSIONS
+from src.core.answer_summary import summarize_step1, summarize_step2
 from src.core.case_sheet import CaseSheet
 from src.core.controller import TASK_IMPORT_HISTORY, TASK_PARSE, TASK_STEP1, TASK_STEP2
 from src.core.history_import import ImportedHistory, merge_into
@@ -188,7 +189,8 @@ class MainWorkspaceFrame(ctk.CTkScrollableFrame):
         self.out1 = OutputPanel(self, "Step 1 · AI Differential & Anchoring Critique",
                                 on_copy=lambda: self.copy_output(self.out1),
                                 on_export=self.export_report,
-                                on_stop=lambda: self._stop(self.step1_handle))
+                                on_stop=lambda: self._stop(self.step1_handle),
+                                summarize=summarize_step1)
         self.out1.grid(row=4, column=0, pady=(0, 20), **pad)
 
         # --- step 2 card ------------------------------------------------
@@ -240,7 +242,8 @@ class MainWorkspaceFrame(ctk.CTkScrollableFrame):
         self.out2 = OutputPanel(self, "Step 2 · Bayesian Update & Final Suggested Diagnosis",
                                 on_copy=lambda: self.copy_output(self.out2),
                                 on_export=self.export_report,
-                                on_stop=lambda: self._stop(self.step2_handle))
+                                on_stop=lambda: self._stop(self.step2_handle),
+                                summarize=summarize_step2)
         self.out2.grid(row=6, column=0, pady=(0, 12), **pad)
 
         # --- final diagnosis --------------------------------------------

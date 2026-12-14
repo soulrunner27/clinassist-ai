@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import logging
 import threading
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
 from typing import Any
 
 from src.ai.cloud_fallback import CloudFallbackClient
-from src.ai.ollama_client import HealthStatus, OllamaClient
+from src.ai.ollama_client import HealthStatus, OllamaClient, OllamaError
 from src.ai.prompts import (
     DISCLAIMER_FOOTER,
     Step1Input,
@@ -16,6 +17,8 @@ from src.ai.prompts import (
 )
 from src.config import BACKEND_CLOUD, AppConfig
 from src.core.deidentifier import DeidentificationResult, deidentify
+
+logger = logging.getLogger(__name__)
 
 CLOUD_IMAGES_WITHHELD_NOTE = (
     "\n\n[{n} report image(s) were withheld from the cloud request for privacy; "
@@ -85,11 +88,38 @@ class AIEngine:
                 doctor_confirmed=cloud_confirmed, cancel_event=cancel_event,
             )
         else:
-            yield from self.ollama.stream_generate(
-                system_prompt, user_prompt, images=images or None,
-                model=self.config.ollama_model, cancel_event=cancel_event,
-            )
+            got_text = yield from self._stream_local(
+                system_prompt, user_prompt, images, cancel_event, think=None)
+            if not got_text:
+                # The model's hidden reasoning occasionally runs on and leaves the
+                # answer empty: retry once with reasoning off rather than show a blank.
+                logger.warning("Empty answer from local model; retrying without thinking")
+                got_text = yield from self._stream_local(
+                    system_prompt, user_prompt, images, cancel_event, think=False)
+            if not got_text:
+                raise OllamaError(
+                    "The AI returned an empty answer twice. Please run the step again; "
+                    "if it keeps happening, restart Ollama."
+                )
         yield DISCLAIMER_FOOTER
+
+    def _stream_local(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        images: list[str] | None,
+        cancel_event: threading.Event | None,
+        think: bool | None,
+    ) -> Generator[str, None, bool]:
+        """Stream from Ollama; return True if any non-blank text was produced."""
+        got_text = False
+        for chunk in self.ollama.stream_generate(
+            system_prompt, user_prompt, images=images or None,
+            model=self.config.ollama_model, cancel_event=cancel_event, think=think,
+        ):
+            got_text = got_text or bool(chunk.strip())
+            yield chunk
+        return got_text
 
     def stream_step1(
         self,

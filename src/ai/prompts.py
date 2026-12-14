@@ -13,6 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from src.ai.danger_checklist import render_checklist
 from src.config import CLINICAL_DISCLAIMER
 
 MAX_LAB_TEXT_CHARS = 24_000
@@ -76,9 +77,10 @@ pre-test likelihood (High / Moderate / Low), and key reasoning. ALWAYS include t
 working diagnosis in this list at its honest rank, even if its likelihood is Low.
 
 {STEP1_SECTIONS[2]}
-List AT LEAST TWO — and aim for THREE — life- or organ-threatening diagnoses that must be
-actively excluded even if less likely, each with the specific feature that raises concern.
-A false alarm is safer than a missed dangerous diagnosis.
+List THREE TO SIX life- or organ-threatening diagnoses that must be actively excluded even
+if less likely, each with the specific feature that raises concern. When a CAN'T-MISS
+CHECKLIST is given, go through every item on it and keep each one that is not clearly
+excluded. A false alarm is safer than a missed dangerous diagnosis.
 
 {STEP1_SECTIONS[3]}
 Targeted investigations (bedside tests, labs, imaging) that best discriminate between
@@ -187,6 +189,10 @@ def build_step1_prompts(data: Step1Input) -> tuple[str, str]:
         ]
     parts += ["Sections the doctor did not fill in were simply not recorded; do not assume "
               "they are normal or abnormal.", ""]
+    checklist = render_checklist("\n".join((data.case_sheet_text, data.symptoms,
+                                             data.exam_findings)))
+    if checklist:
+        parts += [checklist, ""]
     if data.probable_diagnosis.strip():
         parts += [
             "DOCTOR'S WORKING (PROBABLE) DIAGNOSIS — challenge this critically:",
