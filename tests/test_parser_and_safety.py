@@ -127,7 +127,9 @@ def test_process_attachments_never_raises(
     txt.write_text("x")
     batch = extractor.process_attachments([good, bad, txt, tmp_path / "missing.png"])
     assert len(batch.documents) == 4
-    assert "=== cbc.pdf (1 page) ===" in batch.combined_text
+    # Neutral header: lab file names often contain the patient's name, and this goes to the AI.
+    assert "=== Report 1 · PDF · 1 page ===" in batch.combined_text
+    assert "cbc.pdf" not in batch.combined_text
     assert "Hemoglobin" in batch.combined_text
     assert len(batch.errors) == 3
     meta = batch.metadata()

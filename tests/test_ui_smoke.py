@@ -474,3 +474,32 @@ def test_output_panel_list_view_and_full_analysis_toggle(app) -> None:
     assert "No diagnosis list found" in shown() and "Connection lost" in shown()
     panel.clear()
     assert shown() == ""
+
+
+def test_reports_fill_the_form_and_compare_by_date(app, lab_pdf_factory) -> None:
+    from tests.test_report_reader import DAY1, DAY2
+
+    ws = app.views["workspace"]
+    ws.new_case(confirm=False)
+    grid_value = lambda panel, key: ws.inv_form.panel_grids[panel].value(key)  # noqa: E731
+    ws.inv_form.fill_from_report({"CBC": {"hb": "11.1"}}, [])  # the doctor typed Hb first
+    ws.parse_files([str(lab_pdf_factory("d1.pdf", [DAY1])), str(lab_pdf_factory("d2.pdf", [DAY2]))])
+    pump(app, lambda: ws.parse_handle is None and len(ws.attachments) == 2)
+    assert grid_value("CBC", "hb") == "11.1"            # typed value kept
+    assert grid_value("CBC", "platelets") == "104000"   # newest report fills the rest
+    assert grid_value("Fever panel", "malaria") == "Positive"  # never hidden by a later negative
+    _filled, conflicts = ws.inv_form.fill_from_report({"Fever panel": {"malaria": "Negative"}},
+                                                      [])
+    assert conflicts == ["Malaria parasite (smear / rapid test): you entered Positive, "
+                         "report says Negative"]
+    assert grid_value("Fever panel", "malaria") == "Positive"
+    customs = {n.get(): v.get() for n, v, _u in ws.inv_form.custom_rows}
+    assert "P.VIVAX" in customs["Malaria parasite (smear / rapid test) (report)"]
+    assert "values read" in ws.file_list.winfo_children()[0].cget("text")
+
+    view = ws.compare_view
+    assert view.comparison.dates == ["2026-12-12", "2026-12-13"]
+    texts = [w.cget("text") for w in view.table.winfo_children()]
+    assert "12-12-2026" in texts and "137000 ▼" in texts and "↓" in texts
+    ws.new_case(confirm=False)
+    assert view.comparison.is_empty()

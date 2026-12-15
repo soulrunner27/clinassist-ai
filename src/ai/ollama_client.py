@@ -6,7 +6,7 @@ import json
 import logging
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Generator
 from dataclasses import dataclass, field
 
 import requests
@@ -16,6 +16,7 @@ from src.config import DEFAULT_OLLAMA_URL, OLLAMA_MODELS
 logger = logging.getLogger(__name__)
 
 CONNECT_TIMEOUT_S = 5
+DEFAULT_NUM_CTX = 8192
 HEALTH_TIMEOUT_S = 5
 
 
@@ -127,8 +128,15 @@ class OllamaClient:
         cancel_event: threading.Event | None = None,
         temperature: float = 0.2,
         think: bool | None = None,
-    ) -> Iterator[str]:
+        num_ctx: int = DEFAULT_NUM_CTX,
+        num_predict: int | None = None,
+    ) -> Generator[str, None, str]:
         """Stream a chat completion from Ollama, yielding text chunks.
+
+        Returns (as the generator's return value) Ollama's ``done_reason``:
+        ``"stop"`` for a finished answer, ``"length"`` when it was cut off because the
+        context or token limit was reached, ``"incomplete"`` if the stream ended
+        without Ollama's final message.
 
         Args:
             system_prompt: Clinical system instructions.
@@ -139,6 +147,8 @@ class OllamaClient:
             temperature: Sampling temperature (low for clinical consistency).
             think: ``False`` turns off hidden reasoning on "thinking" models (faster, and
                 the whole answer goes to the content); ``None`` keeps the model default.
+            num_ctx: Context window (prompt + hidden reasoning + answer), in tokens.
+            num_predict: Most tokens to generate (reasoning + answer); ``None`` = no cap.
 
         Raises:
             OllamaConnectionError, OllamaModelNotFoundError, OllamaTimeoutError,
@@ -152,11 +162,14 @@ class OllamaClient:
             "model": model,
             "messages": [{"role": "system", "content": system_prompt}, user_msg],
             "stream": True,
-            "options": {"temperature": temperature, "num_ctx": 8192},
+            "options": {"temperature": temperature, "num_ctx": num_ctx},
         }
         if think is not None:
             payload["think"] = think
+        if num_predict is not None:
+            payload["options"]["num_predict"] = num_predict  # type: ignore[index]
         started = time.monotonic()
+        done_reason = ""
         try:
             resp = self.session.post(
                 f"{self.base_url}/api/chat",
@@ -197,6 +210,7 @@ class OllamaClient:
                     if chunk:
                         yield chunk
                     if data.get("done"):
+                        done_reason = str(data.get("done_reason") or "stop")
                         break
             except requests.Timeout as exc:
                 raise OllamaTimeoutError(
@@ -205,7 +219,13 @@ class OllamaClient:
                 ) from exc
             except (requests.ConnectionError, requests.exceptions.ChunkedEncodingError) as exc:
                 raise OllamaConnectionError("Connection to Ollama was lost mid-response.") from exc
-        logger.info("Ollama inference completed in %.1fs", time.monotonic() - started)
+        if not done_reason:
+            # The stream ended without Ollama's final "done" message: the answer may be
+            # incomplete, so callers treat it like a cut-off answer.
+            done_reason = "incomplete"
+        logger.info("Ollama inference completed in %.1fs (%s)", time.monotonic() - started,
+                    done_reason)
+        return done_reason
 
     @staticmethod
     def _error_detail(resp: requests.Response) -> str:

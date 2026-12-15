@@ -16,7 +16,7 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 _MIGRATIONS: dict[int, str] = {
     1: """
@@ -79,6 +79,19 @@ _MIGRATIONS: dict[int, str] = {
     # into AI prompts, cloud requests, the phrase library or the training export.
     3: """
     ALTER TABLE cases ADD COLUMN patient_name TEXT NOT NULL DEFAULT '';
+    """,
+    # v4: lab values read from each attached report, with the report's own date,
+    # for the date-wise "Compare reports" tab.
+    4: """
+    CREATE TABLE IF NOT EXISTS lab_reports (
+        id           INTEGER PRIMARY KEY AUTOINCREMENT,
+        case_id      INTEGER NOT NULL REFERENCES cases(id) ON DELETE CASCADE,
+        report_date  TEXT    NOT NULL DEFAULT '',
+        source       TEXT    NOT NULL DEFAULT '',
+        data_json    TEXT    NOT NULL DEFAULT '{}',
+        created_at   TEXT    NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_lab_reports_case ON lab_reports(case_id);
     """,
 }
 

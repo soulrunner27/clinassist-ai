@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from src.ai.engine import AIEngine
+from src.ai.ollama_client import OllamaError
 from src.ai.prompts import (
     Step1Input,
     build_step1_prompts,
@@ -30,8 +31,22 @@ from src.core.deidentifier import DeidentificationResult, redact_name
 from src.core.history_import import ImportedHistory, parse_import
 from src.core.investigations import Investigations
 from src.core.phrase_index import PhraseIndex, current_fragment
+from src.core.report_reader import (
+    Comparison,
+    ParsedReport,
+    compare_reports,
+    comparison_prompt_text,
+    parse_report_text,
+    split_documents,
+)
 from src.core.symptom_library import Suggestion, merge_suggestions
-from src.core.worker import TaskContext, TaskHandle, TaskRunner, WorkerEvent
+from src.core.worker import (
+    STREAM_RESTART,
+    TaskContext,
+    TaskHandle,
+    TaskRunner,
+    WorkerEvent,
+)
 from src.db.case_repository import CaseRepository
 from src.docs_parser.pdf_extractor import AttachmentBatch, PDFExtractor
 
@@ -42,6 +57,7 @@ TASK_STEP1 = "step1"
 TASK_STEP2 = "step2"
 TASK_PARSE = "parse"
 TASK_IMPORT_HISTORY = "import_history"
+MAX_REPORT_PHOTO_PAGES = 3  # pages per report photo/scan sent to the local model
 MAX_IMPORT_IMAGES = 4  # pages per import (keeps the local model within memory)
 TASK_SEARCH = "search"
 TASK_TEST_CONNECTION = "test_connection"
@@ -183,8 +199,7 @@ class AppController:
         """De-identify the exact Step 2 case text that would be sent to the cloud."""
         batch = batch or AttachmentBatch()
         name = self._patient_name(case_id)
-        evidence = combine_evidence((investigations or Investigations()).to_prompt_text(),
-                                    batch.combined_text)
+        evidence = self._step2_evidence(case_id, investigations or Investigations(), batch)
         _, user_prompt = build_step2_prompts(
             self.build_step1_context(case_id), redact_name(evidence, name),
             redact_name(deeper_notes, name), 0
@@ -276,7 +291,10 @@ class AppController:
             parts: list[str] = []
             for chunk in engine.stream_step1(data, ctx.cancel_event, cloud_confirmed):
                 ctx.raise_if_cancelled()
-                parts.append(chunk)
+                if chunk == STREAM_RESTART:  # answer is being regenerated: drop the partial
+                    parts.clear()
+                else:
+                    parts.append(chunk)
                 ctx.emit_chunk(chunk)
             response = "".join(parts)
             record_id = repo.save_step1(case["id"], data.symptoms, data.exam_findings,
@@ -291,18 +309,101 @@ class AppController:
     def parse_attachments_async(
         self, file_paths: list[str | Path], out_queue: EventQueue
     ) -> TaskHandle:
-        """``on_pdf_ingested`` hook: run PyMuPDF extraction off the UI thread.
+        """``on_pdf_ingested`` hook: extract the files and read their lab values, off the UI thread.
 
-        Completes with an :class:`AttachmentBatch`.
+        Completes with an :class:`AttachmentBatch`; each readable document carries the
+        values read from it in ``lab_report`` (``ParsedReport.to_dict()``), for the
+        doctor to check in the form.
         """
         extractor = self.extractor
         paths = [Path(p) for p in file_paths]
 
         def _task(ctx: TaskContext) -> AttachmentBatch:
             ctx.emit_status(f"Reading {len(paths)} file(s)…")
-            return extractor.process_attachments(paths)
+            batch = extractor.process_attachments(paths)
+            self.read_report_values(batch, ctx)
+            return batch
 
         return self.runner.start(TASK_PARSE, _task, out_queue)
+
+    def read_report_values(self, batch: AttachmentBatch, ctx: TaskContext | None = None) -> None:
+        """Fill ``lab_report`` on every readable document of ``batch``.
+
+        Text PDFs are read directly (instant). Photos and scanned PDFs are first
+        transcribed by the LOCAL model (never the cloud); if that is not possible the
+        document gets a ``note`` saying why, and its image is still used in Step 2.
+        """
+        photos = [d for d in batch.documents if d.ok and not d.text.strip() and d.images_b64]
+        done = 0
+        for doc in batch.documents:
+            if not doc.ok:
+                continue
+            report = parse_report_text(doc.text, source=doc.filename) if doc.text.strip() \
+                else ParsedReport(source=doc.filename)
+            note = ""
+            if report.is_empty() and doc.images_b64:
+                done += 1
+                if ctx is not None:
+                    ctx.raise_if_cancelled()
+                    ctx.emit_status(f"Reading values from photo {done} of {len(photos)} with the "
+                                    "offline AI (about 1 minute each)…")
+                try:
+                    transcript = self.engine.read_lab_report(
+                        doc.images_b64[:MAX_REPORT_PHOTO_PAGES], doc.text,
+                        ctx.cancel_event if ctx else None)
+                except OllamaError as exc:
+                    logger.info("Report photo not transcribed: %s", type(exc).__name__)
+                    reason = str(exc).strip().rstrip(".") or type(exc).__name__
+                    note = (f"Values not read automatically: {reason}. The photo is still "
+                            "used in Step 2.")
+                else:
+                    report = parse_report_text(transcript, source=doc.filename, method="ai")
+                    if not doc.text.strip() and transcript.strip():
+                        doc.text = transcript.strip()
+            elif report.is_empty():
+                note = "No lab values recognised in this file; its text is still used in Step 2."
+            data = report.to_dict()
+            if note:
+                data["note"] = note
+            doc.lab_report = data
+
+    @staticmethod
+    def batch_reports(batch: AttachmentBatch | None) -> list[ParsedReport]:
+        """Reports read from a batch (empty ones skipped)."""
+        if batch is None:
+            return []
+        reports = [ParsedReport.from_dict(d.lab_report) for d in batch.documents
+                   if d.ok and d.lab_report]
+        return [r for r in reports if not r.is_empty()]
+
+    def case_reports(self, case_id: int) -> list[ParsedReport]:
+        """Reports saved for a case; for older cases, read again from the saved report text."""
+        if not case_id:
+            return []
+        stored = [ParsedReport.from_dict(d) for d in self.repository.load_lab_reports(case_id)]
+        if stored:
+            return stored
+        reports: list[ParsedReport] = []
+        for rec in self.repository.get_full_case(case_id)["step2_history"]:
+            for header, text in split_documents(rec.get("extracted_lab_text") or ""):
+                rep = parse_report_text(text, source=header)
+                if not rep.is_empty():
+                    reports.append(rep)
+        return _unique_reports(reports)
+
+    def report_comparison(self, case_id: int | None, pending: AttachmentBatch | None,
+                          sex: str = "") -> Comparison:
+        """Date-wise comparison of every report of the case plus those attached now."""
+        saved = self.case_reports(case_id) if case_id else []
+        return compare_reports(_unique_reports(saved + self.batch_reports(pending)), sex)
+
+    def _step2_evidence(self, case_id: int, inv: Investigations,
+                        batch: AttachmentBatch) -> str:
+        """Typed values + serial (date-wise) values + the report text, for the prompt."""
+        sex = str(self.repository.get_case(case_id).get("sex") or "")
+        serial = comparison_prompt_text(self.report_comparison(case_id, batch, sex))
+        typed = "\n\n".join(t for t in (inv.to_prompt_text(), serial) if t)
+        return combine_evidence(typed, batch.combined_text)
 
     def import_history_async(
         self, file_paths: list[str | Path], out_queue: EventQueue
@@ -397,18 +498,23 @@ class AppController:
                                 (inv.phrases() | {"step2_notes": deeper_notes}).items()})
             ctx.emit_status("Updating differential with new evidence…")
             lab_text = batch.combined_text
-            evidence = redact_name(combine_evidence(inv.to_prompt_text(), lab_text), name)
+            evidence = redact_name(self._step2_evidence(int(case_id), inv, batch), name)
             parts: list[str] = []
             for chunk in engine.stream_step2(context, evidence, redact_name(deeper_notes, name),
                                              batch.images_b64,
                                              ctx.cancel_event, cloud_confirmed):
                 ctx.raise_if_cancelled()
-                parts.append(chunk)
+                if chunk == STREAM_RESTART:  # answer is being regenerated: drop the partial
+                    parts.clear()
+                else:
+                    parts.append(chunk)
                 ctx.emit_chunk(chunk)
             response = "".join(parts)
             record_id = repo.save_step2(int(case_id), deeper_notes, batch.metadata(), lab_text,
                                         response, engine.model_name,
-                                        investigations=inv.to_dict())
+                                        investigations=inv.to_dict(),
+                                        lab_reports=[r.to_dict()
+                                                     for r in self.batch_reports(batch)])
             return {"case_id": int(case_id), "record_id": record_id, "response": response,
                     "attachment_errors": batch.errors}
 
@@ -542,3 +648,15 @@ class AppController:
     def shutdown(self) -> None:
         """``on_app_shutdown`` hook: cancel running workers cleanly."""
         self.runner.cancel_all()
+
+
+def _unique_reports(reports: list[ParsedReport]) -> list[ParsedReport]:
+    """Drop repeats of the same report (same date and values), keeping the first."""
+    seen: set[str] = set()
+    out = []
+    for rep in reports:
+        key = json.dumps([rep.report_date, rep.values, rep.others], sort_keys=True)
+        if key not in seen:
+            seen.add(key)
+            out.append(rep)
+    return out

@@ -13,7 +13,7 @@ import pytest
 import requests
 
 from src.ai.cloud_fallback import CloudError, CloudFallbackClient, CloudSafetyError
-from src.ai.engine import AIEngine
+from src.ai.engine import TRUNCATED_NOTE, AIEngine, context_size
 from src.ai.ollama_client import (
     GenerationCancelled,
     OllamaClient,
@@ -33,6 +33,7 @@ from src.ai.prompts import (
     build_step2_prompts,
 )
 from src.config import BACKEND_CLOUD, AppConfig
+from src.core.worker import STREAM_RESTART
 
 
 # ---------------------------------------------------------------- fakes
@@ -318,6 +319,49 @@ def test_engine_empty_answer_twice_is_an_error_not_a_blank() -> None:
     engine = AIEngine(AppConfig(), ollama=OllamaClient(session=sess))  # type: ignore[arg-type]
     with pytest.raises(OllamaError, match="empty answer"):
         list(engine.stream_step1(STEP1))
+
+
+def cut_off_lines(*chunks: str) -> list[str]:
+    lines = [json.dumps({"message": {"content": c}, "done": False}) for c in chunks]
+    lines.append(json.dumps({"message": {"content": ""}, "done": True, "done_reason": "length"}))
+    return lines
+
+
+def test_engine_regenerates_a_cut_off_answer() -> None:
+    sess = SequenceSession([FakeResponse(lines=cut_off_lines("## 1. Evidence", " Hb 14.8")),
+                            FakeResponse(lines=ollama_lines("## 1. Evidence: P. vivax seen"))])
+    engine = AIEngine(AppConfig(), ollama=OllamaClient(session=sess))  # type: ignore[arg-type]
+    out = list(engine.stream_step2(STEP1_CTX, "Smear: P. vivax seen", ""))
+    restart = out.index(STREAM_RESTART)
+    assert out[restart + 1:] == ["## 1. Evidence: P. vivax seen", DISCLAIMER_FOOTER]
+    assert sess.posts[1]["json"]["think"] is False
+
+
+def test_engine_warns_when_still_cut_off() -> None:
+    sess = SequenceSession([FakeResponse(lines=cut_off_lines("A")),
+                            FakeResponse(lines=cut_off_lines("B"))])
+    engine = AIEngine(AppConfig(), ollama=OllamaClient(session=sess))  # type: ignore[arg-type]
+    out = list(engine.stream_step1(STEP1))
+    assert TRUNCATED_NOTE in out and out[-1] == DISCLAIMER_FOOTER
+
+
+def test_stream_ending_without_done_is_treated_as_cut_off() -> None:
+    no_done = [json.dumps({"message": {"content": "## 1. Evidence"}, "done": False})]
+    sess = SequenceSession([FakeResponse(lines=no_done),
+                            FakeResponse(lines=ollama_lines("## 1. Evidence complete"))])
+    engine = AIEngine(AppConfig(), ollama=OllamaClient(session=sess))  # type: ignore[arg-type]
+    out = list(engine.stream_step1(STEP1))
+    assert STREAM_RESTART in out and out[-2] == "## 1. Evidence complete"
+
+
+def test_context_size_grows_with_long_reports() -> None:
+    assert context_size("s" * 3000, "u" * 2000) == 8192
+    assert context_size("s" * 3000, "u" * 14000) == 16384
+    assert context_size("s", "u" * 80000) == 32768
+    sess = FakeSession(post=FakeResponse(lines=ollama_lines("X")))
+    engine = AIEngine(AppConfig(), ollama=OllamaClient(session=sess))  # type: ignore[arg-type]
+    list(engine.stream_step2(STEP1_CTX, "Hb 9.1\n" * 3000, ""))
+    assert sess.posts[0]["json"]["options"]["num_ctx"] > 8192
 
 
 def test_engine_step2_ollama_sends_images() -> None:

@@ -2,7 +2,7 @@
 ; Per-user install (no admin), then runs setup_ai.ps1 to install Ollama + the medical model.
 
 #ifndef AppVersion
-  #define AppVersion "1.3.0"
+  #define AppVersion "1.4.0"
 #endif
 
 [Setup]

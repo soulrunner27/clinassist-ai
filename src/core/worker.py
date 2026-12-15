@@ -23,6 +23,8 @@ from src.docs_parser.pdf_extractor import AttachmentError
 logger = logging.getLogger(__name__)
 
 CANCELLED_MESSAGE = "Generation stopped by the doctor."
+# Streamed as a chunk when an answer is being regenerated: the UI clears what it showed.
+STREAM_RESTART = "\x00restart\x00"
 
 
 class EventType(StrEnum):

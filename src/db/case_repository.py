@@ -176,8 +176,12 @@ class CaseRepository:
         ai_final_response: str,
         model_used: str,
         investigations: dict[str, Any] | None = None,
+        lab_reports: list[dict[str, Any]] | None = None,
     ) -> int:
         """Append a Step 2 record, mark the case ``step2_done`` and return the record id.
+
+        ``lab_reports`` (values read from the attached reports) are stored in the same
+        transaction, so a Step 2 is never saved without them or the other way round.
 
         ``investigations`` holds manually entered labs/imaging (``Investigations.to_dict()``).
 
@@ -199,8 +203,46 @@ class CaseRepository:
                  extracted_lab_text, ai_final_response, model_used, _now(),
                  json.dumps(investigations or {}, ensure_ascii=False)),
             )
+            self._insert_lab_reports(conn, case_id, lab_reports or [])
             self._set_status(conn, case_id, STATUS_STEP2_DONE)
             return int(cur.lastrowid)
+
+    def save_lab_reports(self, case_id: int, reports: list[dict[str, Any]]) -> int:
+        """Store values read from reports (``ParsedReport.to_dict()``); return how many were new.
+
+        A report already stored for the case (same date, source and values) is skipped,
+        so running Step 2 again with the same files does not duplicate columns.
+        """
+        self.get_case(case_id)
+        with self.db.connect() as conn:
+            return self._insert_lab_reports(conn, case_id, reports)
+
+    @staticmethod
+    def _insert_lab_reports(conn: sqlite3.Connection, case_id: int,
+                            reports: list[dict[str, Any]]) -> int:
+        existing = {(r["report_date"], r["source"], r["data_json"]) for r in conn.execute(
+            "SELECT report_date, source, data_json FROM lab_reports WHERE case_id = ?",
+            (case_id,))}
+        added = 0
+        for rep in reports:
+            data = json.dumps(rep, ensure_ascii=False, sort_keys=True)
+            key = (str(rep.get("report_date") or ""), str(rep.get("source") or ""), data)
+            if key in existing:
+                continue
+            conn.execute(
+                "INSERT INTO lab_reports (case_id, report_date, source, data_json, created_at)"
+                " VALUES (?, ?, ?, ?, ?)", (case_id, *key, _now()))
+            existing.add(key)
+            added += 1
+        return added
+
+    def load_lab_reports(self, case_id: int) -> list[dict[str, Any]]:
+        """Return the stored report values for a case, oldest report date first."""
+        with self.db.connect() as conn:
+            rows = conn.execute(
+                "SELECT data_json FROM lab_reports WHERE case_id = ? ORDER BY report_date, id",
+                (case_id,)).fetchall()
+        return [_loads(r["data_json"], {}) for r in rows]
 
     def set_final_diagnosis(self, case_id: int, diagnosis: str) -> None:
         """Store the doctor-confirmed final diagnosis (the label for model training)."""

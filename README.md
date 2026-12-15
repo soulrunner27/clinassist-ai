@@ -34,6 +34,23 @@ That's all: open **ClinAssist AI** from the desktop. No administrator password, 
 If the download was interrupted, click **Start → ClinAssist AI – Repair AI setup**; it resumes.
 Needs Windows 10/11 64-bit, 16 GB RAM recommended, 12 GB free disk.
 
+### New in v1.4
+- **Reports fill the lab form:** attach report PDFs or photos in Step 2 and every value
+  (whole CBC, smear, CRP, LFT, RFT, urine, thyroid, sugar …) is read and filled in, just
+  as if you had typed it. PDFs are read instantly; photos and scanned PDFs are read by
+  the offline AI (about 1 minute each), so check those values carefully. Values you typed
+  are never overwritten — if a report says something different you get a warning. A
+  positive result (e.g. a malaria smear) is never hidden by a later negative one.
+- **Compare reports tab:** every value side by side, one column per report date, with
+  ▲ high / ▼ low / ● positive marks and ↑ ↓ trends. The AI also gets these date-wise values.
+- **Fill history from photo / PDF** now has its own button at the top of Step 1.
+- **Cut-off answers are redone:** if the offline AI's answer stops part-way, the app
+  regenerates it automatically instead of showing a half answer.
+- **Privacy note:** report file names (which often contain the patient's name) are no
+  longer sent to the AI. If you use the optional cloud fallback, the *text* the offline AI
+  read from a report photo is now included in the de-identified preview you confirm
+  before anything is sent; the photo itself is still never uploaded.
+
 ### New in v1.3
 - **Diagnosis list first:** each AI answer box now shows only the ranked differential
   (diagnosis and likelihood), plus one "⚠ Must not miss" line. Click **Full analysis**

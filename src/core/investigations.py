@@ -10,6 +10,7 @@ prompt says so.
 
 from __future__ import annotations
 
+import re
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
@@ -66,13 +67,18 @@ LAB_PANELS: dict[str, tuple[LabParam, ...]] = {
         P("neutrophils", "Neutrophils", "%", 40, 75),
         P("lymphocytes", "Lymphocytes", "%", 20, 45),
         P("eosinophils", "Eosinophils", "%", 1, 6),
+        P("monocytes", "Monocytes", "%", 2, 10),
+        P("basophils", "Basophils", "%", 0, 2),
         P("pcv", "PCV / Hematocrit", "%", 40, 50, 36, 46),
         P("mcv", "MCV", "fL", 80, 100),
+        P("mch", "MCH", "pg", 27, 32),
+        P("mchc", "MCHC", "g/dL", 32, 36),
+        P("rdw", "RDW-CV", "%", 11.5, 14.5),
     ),
     "Fever panel": (
         P("dengue_ns1", "Dengue NS1 antigen", QUALITATIVE),
         P("dengue_igm", "Dengue IgM", QUALITATIVE),
-        P("malaria", "Malaria antigen / smear", QUALITATIVE),
+        P("malaria", "Malaria parasite (smear / rapid test)", QUALITATIVE),
         P("widal", "Widal (significant titre)", QUALITATIVE),
         P("typhidot", "Typhidot IgM", QUALITATIVE),
         P("lepto", "Leptospira IgM", QUALITATIVE),
@@ -190,10 +196,18 @@ def lab_flag(param: LabParam | None, value: str, sex: str = "") -> str:
     if param.qualitative:
         lowered = value.lower()
         return "Positive" if lowered.startswith(("pos", "+", "reactive", "detected")) else ""
+    low, high = param.range_for(sex)
+    span = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)\s*(/hpf)?\s*", value)
+    if span:  # a range such as "3-8 /hpf": flag on the end that is out of range
+        lo_v, hi_v = float(span.group(1)), float(span.group(2))
+        if high is not None and hi_v > high:
+            return "High"
+        if low is not None and lo_v < low:
+            return "Low"
+        return ""
     number = parse_number(value)
     if number is None:
         return ""
-    low, high = param.range_for(sex)
     if low is not None and number < low:
         return "Low"
     if high is not None and number > high:
@@ -322,8 +336,10 @@ class Investigations:
         """Readable block for the AI prompt, abnormal values flagged."""
         lines: list[str] = []
         if self.labs:
-            lines.append("LAB VALUES (entered by doctor; reference = typical adult range, "
-                         "local lab ranges may differ):")
+            lines.append("LAB VALUES (typed by the doctor or read from the attached reports — "
+                         "the latest value of each test; see SERIAL LAB VALUES below for "
+                         "dates; reference = typical adult range, local lab ranges may "
+                         "differ):")
             panel = None
             for r in self.labs:
                 if r.panel != panel:

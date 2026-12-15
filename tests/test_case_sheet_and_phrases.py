@@ -180,7 +180,7 @@ def test_migration_from_v1_keeps_old_cases(tmp_path: Path) -> None:
     conn.commit()
     conn.close()
     repo = CaseRepository(path)
-    assert Database(path).schema_version() == SCHEMA_VERSION == 3
+    assert Database(path).schema_version() == SCHEMA_VERSION == 4
     full = repo.get_full_case(1)
     assert full["step1"]["symptoms"] == "Cough" and full["step1"]["case_sheet"] == {}
     assert full["case"]["final_diagnosis"] == ""

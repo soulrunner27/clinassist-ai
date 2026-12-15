@@ -19,14 +19,16 @@ from src.core.case_sheet import CaseSheet
 from src.core.controller import TASK_IMPORT_HISTORY, TASK_PARSE, TASK_STEP1, TASK_STEP2
 from src.core.history_import import ImportedHistory, merge_into
 from src.core.investigations import Investigations
+from src.core.report_reader import Comparison, ParsedReport, format_date, merge_reports
 from src.core.scores import news2, qsofa
-from src.core.worker import EventType, TaskHandle, WorkerEvent
+from src.core.worker import STREAM_RESTART, EventType, TaskHandle, WorkerEvent
 from src.docs_parser.pdf_extractor import AttachmentBatch, ExtractedDocument
 from src.ui.autocomplete import attach
 from src.ui.case_sheet_view import CaseSheetForm
 from src.ui.feedback import WorkflowStepper, tooltip
 from src.ui.investigations_view import InvestigationsForm
 from src.ui.keyboard import enable_editable_keys, enable_shorthand, reveal_on_focus
+from src.ui.report_compare_view import ReportComparisonView
 from src.ui.theme import ThemeConfig as T
 from src.ui.widgets import OutputPanel, ask_cloud_confirmation, card, field_label
 
@@ -47,6 +49,8 @@ BANNER_TEXT = (
 )
 TAB_FILES = "Attach files"
 TAB_NOTES = "Notes"
+TAB_COMPARE = "Compare reports"
+IMPORT_BTN_TEXT = "📷 Fill history from photo / PDF…"
 WORKFLOW_STEPS: tuple[str, ...] = (
     "Case sheet", "AI differential", "Investigations", "AI final analysis", "Final diagnosis")
 ENGINE_DOWN_TEXT = (
@@ -76,6 +80,16 @@ def describe_attachment(doc: ExtractedDocument) -> tuple[str, str]:
     """Return ``(text, color_token)`` describing a parsed attachment for the file list."""
     if not doc.ok:
         return f"✖ {doc.filename} — {doc.error}", "status_err"
+    read = doc.lab_report or {}
+    if read.get("note"):
+        kind = "photo" if doc.file_type == "image" else "PDF"
+        return f"⚠ {doc.filename} — {kind}. {read['note']}", "status_warn"
+    if read:
+        report = ParsedReport.from_dict(read)
+        dated = f", dated {format_date(report.report_date)}" if report.report_date else ""
+        how = " by the offline AI from the photo — check carefully" if report.method == "ai" \
+            else ""
+        return f"✔ {doc.filename} — {report.count()} values read{how}{dated}", "status_ok"
     if doc.file_type == "image":
         return f"🖼 {doc.filename} — image (sent to local vision model)", "text_primary"
     if doc.text:
@@ -176,6 +190,14 @@ class MainWorkspaceFrame(ctk.CTkScrollableFrame):
             unselected_color=T.color("bg_surface_alt"), unselected_hover_color=T.color("border"),
             text_color=T.color("text_primary"), command=lambda _v: self._on_sex_changed(),
         ).grid(row=3, column=1, sticky="w", padx=(12, 0))
+        # The quickest start for a written history: same action as the History tab button.
+        self.import_top_btn = ctk.CTkButton(demo, text=IMPORT_BTN_TEXT, width=250,
+                                            command=self.import_history,
+                                            **T.secondary_button_kwargs())
+        self.import_top_btn.grid(row=3, column=2, sticky="e")
+        tooltip(self.import_top_btn, "Upload a photo (JPG/PNG) or PDF of the written history. "
+                                     "The offline AI reads it on this computer and fills the "
+                                     "case sheet after you check what it read.")
 
         self.sheet_form = CaseSheetForm(body, suggest, on_import=self.import_history)
         self.sheet_form.grid(row=1, column=0, sticky="ew")
@@ -231,6 +253,20 @@ class MainWorkspaceFrame(ctk.CTkScrollableFrame):
         attach(self.notes_box, "step2_notes", suggest)
         self.notes_box._textbox.bind(  # noqa: SLF001
             "<KeyRelease>", lambda _e: self._mark_step2_tabs(), add="+")
+
+        compare_tab = self.inv_form.add_tab(TAB_COMPARE)
+        compare_tab.grid_columnconfigure(0, weight=1)
+        self.compare_view = ReportComparisonView(compare_tab, on_refresh=self.refresh_comparison)
+        self.compare_view.grid(row=0, column=0, sticky="ew")
+        form_tabs_changed = self.inv_form.tabs.on_change
+
+        def _tab_changed(name: str) -> None:
+            if form_tabs_changed:
+                form_tabs_changed(name)
+            if name == TAB_COMPARE:
+                self.refresh_comparison()
+
+        self.inv_form.tabs.on_change = _tab_changed
 
         self.step2_btn = ctk.CTkButton(body2, text="Run Step 2 Final Analysis", width=220,
                                        command=self.run_step2, **T.primary_button_kwargs())
@@ -375,6 +411,19 @@ class MainWorkspaceFrame(ctk.CTkScrollableFrame):
 
     def _on_sex_changed(self) -> None:
         self.inv_form.on_sex_changed()
+        self.refresh_comparison()
+
+    def refresh_comparison(self) -> None:
+        """Redraw the date-wise report comparison (saved reports + files attached now)."""
+        try:
+            table = self.app.controller.report_comparison(self.case_id, self.current_batch(),
+                                                          self.sex_var.get())
+        except Exception:  # noqa: BLE001 - a broken old record must not break the page
+            logger.exception("Report comparison failed")
+            self.app.notify("Could not build the report comparison for this case.", "warning")
+            return
+        self.compare_view.show(table)
+        self.inv_form.tabs.mark(TAB_COMPARE, not table.is_empty())
 
     def _mark_step2_tabs(self) -> None:
         self.inv_form.tabs.mark(TAB_FILES, any(d.ok for d in self.attachments))
@@ -424,6 +473,8 @@ class MainWorkspaceFrame(ctk.CTkScrollableFrame):
             panel.clear()
             panel.set_status("Idle")
         self._render_files()
+        self.compare_view.show(Comparison())
+        self.inv_form.tabs.mark(TAB_COMPARE, False)
         self._refresh_state()
         canvas = getattr(self, "_parent_canvas", None)  # CTkScrollableFrame internal
         if canvas is not None:
@@ -547,18 +598,24 @@ class MainWorkspaceFrame(ctk.CTkScrollableFrame):
         if not paths:
             return
         self.import_handle = self.app.controller.import_history_async(paths, self.app.events)
-        self.sheet_form.import_btn.configure(state="disabled", text="⏳ Reading page…")
+        self._set_import_buttons(False)
         self.app.notify("Reading the page on this computer… about 1–2 minutes. You can keep "
                         "typing meanwhile.", "info", 6000)
 
+    def _set_import_buttons(self, ready: bool) -> None:
+        for btn, text in ((self.sheet_form.import_btn, "📷 Fill from photo / PDF…"),
+                          (self.import_top_btn, IMPORT_BTN_TEXT)):
+            btn.configure(state="normal" if ready else "disabled",
+                          text=text if ready else "⏳ Reading page…")
+
     def _on_import_event(self, ev: WorkerEvent) -> None:
         if ev.type == EventType.STATUS_UPDATE and isinstance(ev.payload, str):
-            self.sheet_form.import_btn.configure(text="⏳ Reading page…")
+            self._set_import_buttons(False)
             return
         if ev.type not in (EventType.TASK_COMPLETE, EventType.TASK_ERROR):
             return
         self.import_handle = None
-        self.sheet_form.import_btn.configure(state="normal", text="📷 Fill from photo / PDF…")
+        self._set_import_buttons(True)
         if ev.type == EventType.TASK_ERROR:
             if not ev.payload.get("cancelled"):
                 self.app.notify(ev.payload["message"], "error", 8000)
@@ -603,6 +660,7 @@ class MainWorkspaceFrame(ctk.CTkScrollableFrame):
         if 0 <= index < len(self.attachments):
             del self.attachments[index]
             self._render_files()
+            self.refresh_comparison()
 
     def _render_files(self) -> None:
         for child in self.file_list.winfo_children():
@@ -685,12 +743,14 @@ class MainWorkspaceFrame(ctk.CTkScrollableFrame):
             self._mark_step2_tabs()
         self._set_entry(self.final_entry, case.get("final_diagnosis") or "")
         self._refresh_state(case["status"])
+        self.refresh_comparison()
 
     # ================================================================ events
     def _on_step1_event(self, ev: WorkerEvent) -> None:
         if ev.type == EventType.STREAM_CHUNK:
             self.out1.append(ev.payload)
-            self.out1.set_status("Streaming…", "accent")
+            if ev.payload != STREAM_RESTART:
+                self.out1.set_status("Streaming…", "accent")
         elif ev.type == EventType.STATUS_UPDATE:
             if isinstance(ev.payload, dict) and ev.payload.get("event") == "case_ready":
                 self.case_id = ev.payload["case_id"]
@@ -715,7 +775,8 @@ class MainWorkspaceFrame(ctk.CTkScrollableFrame):
     def _on_step2_event(self, ev: WorkerEvent) -> None:
         if ev.type == EventType.STREAM_CHUNK:
             self.out2.append(ev.payload)
-            self.out2.set_status("Streaming…", "accent")
+            if ev.payload != STREAM_RESTART:
+                self.out2.set_status("Streaming…", "accent")
         elif ev.type == EventType.STATUS_UPDATE and isinstance(ev.payload, str):
             self.out2.set_status(ev.payload)
         elif ev.type == EventType.TASK_COMPLETE:
@@ -723,6 +784,7 @@ class MainWorkspaceFrame(ctk.CTkScrollableFrame):
             self.out2.set_status("Complete · case finalized and saved", "status_ok")
             self.step2_handle = None
             self._refresh_state("step2_done")
+            self.refresh_comparison()
             self.app.notify("Step 2 done. Please confirm the final diagnosis at the bottom "
                             "(it trains your model).", "success", 7000)
             self.final_entry.focus_set()
@@ -736,15 +798,40 @@ class MainWorkspaceFrame(ctk.CTkScrollableFrame):
         if ev.type == EventType.STATUS_UPDATE and isinstance(ev.payload, str):
             self.parse_status.configure(text=ev.payload)
         elif ev.type == EventType.TASK_COMPLETE:
-            self.attachments.extend(ev.payload.documents)
+            docs = ev.payload.documents
+            self.attachments.extend(docs)
             self.parse_handle = None
             self._render_files()
+            self.apply_report_values(docs)
+            self.refresh_comparison()
             self._refresh_state()
         elif ev.type == EventType.TASK_ERROR:
             self.parse_handle = None
             self.parse_status.configure(text=ev.payload["message"],
                                         text_color=T.color("status_err"))
             self._refresh_state()
+
+    def apply_report_values(self, docs: list[ExtractedDocument]) -> int:
+        """Fill the lab form with the values read from newly attached reports."""
+        reports = self.app.controller.batch_reports(AttachmentBatch(documents=list(docs)))
+        if not reports:
+            return 0
+        merged = merge_reports(reports)
+        filled, conflicts = self.inv_form.fill_from_report(merged.values, merged.others)
+        from_photo = any(r.method == "ai" for r in reports)
+        if conflicts:
+            more = f" (+{len(conflicts) - 3} more)" if len(conflicts) > 3 else ""
+            self.app.notify("Report differs from what you typed — your value was kept: "
+                            + "; ".join(conflicts[:3]) + more, "warning", 15000)
+        if filled:
+            self.app.notify(
+                f"Filled {filled} value(s) from {len(reports)} report(s) into “Lab values”"
+                + (" — some were read from a photo by the AI, so check them carefully"
+                   if from_photo else " — please check them against the report")
+                + ". Values you had typed were kept.", "success", 9000)
+        else:
+            self.app.notify("The report values are already in the form.", "info")
+        return filled
 
     def _on_error(self, panel: OutputPanel, payload: dict[str, Any]) -> None:
         panel.set_busy(False)

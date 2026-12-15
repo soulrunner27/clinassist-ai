@@ -103,6 +103,10 @@ Respond with exactly these sections, in this order:
 
 {STEP2_SECTIONS[0]}
 Key abnormal and pertinent normal results, with values, units and reference ranges.
+List EVERY positive or diagnostic finding first: organisms or parasites seen (e.g. malaria
+parasite species on smear), positive antigen / antibody / culture results, and report
+impressions. A positive specific test outweighs nonspecific values such as CRP or counts.
+When reports have different dates, give the date with each value and describe the trend.
 
 {STEP2_SECTIONS[1]}
 Numbered posterior ranking. For each: prior → posterior likelihood

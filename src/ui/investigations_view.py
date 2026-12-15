@@ -327,6 +327,54 @@ class InvestigationsForm(ctk.CTkFrame):
                 self.impressions[rep.modality].insert(0, rep.impression)
         self.refresh_marks()
 
+    def fill_from_report(self, values: dict[str, dict[str, str]],
+                         others: list[dict[str, str]]) -> tuple[int, list[str]]:
+        """Put values read from reports into the lab tab.
+
+        Ticks the matching panels and adds results without a catalog field as "Other
+        tests" rows. Never overwrites a value the doctor already typed; where the
+        report says something different, it is returned as a conflict for the doctor
+        to see (e.g. ``"Malaria …: you entered Negative, report says Positive"``).
+
+        Returns:
+            ``(values filled, conflicts)``.
+        """
+        filled = 0
+        conflicts: list[str] = []
+        for panel, kv in values.items():
+            if panel not in self.panel_vars:
+                continue
+            if not self.panel_vars[panel].get():
+                self.panel_vars[panel].set(True)
+                self._toggle_panel(panel)
+            grid = self.panel_grids[panel]
+            for k, v in kv.items():
+                typed = grid.value(k) if k in grid.inputs else ""
+                if typed and typed.strip().lower() != v.strip().lower():
+                    conflicts.append(f"{grid.params[k].name}: you entered {typed}, "
+                                     f"report says {v}")
+            new = {k: v for k, v in kv.items() if k in grid.inputs and not grid.value(k)}
+            grid.set_values(new)
+            filled += len(new)
+        have = {n.get().strip().lower() for n, _v, _u in self.custom_rows}
+        for row in others:
+            name = row.get("name", "").strip()
+            if not name or not row.get("value", "").strip() or name.lower() in have:
+                continue
+            empty = next((r for r in self.custom_rows
+                          if not r[0].get().strip() and not r[1].get().strip()), None)
+            if empty is None:
+                self.add_custom_row(name, row["value"], row.get("unit", ""))
+            else:
+                for w, text in zip(empty, (name, row["value"], row.get("unit", "")), strict=True):
+                    w.delete(0, "end")
+                    if text:
+                        w.insert(0, text)
+            have.add(name.lower())
+            filled += 1
+        self.refresh_marks()
+        return filled, conflicts
+
     def clear(self) -> None:
         """Empty every tab."""
         for panel, var in self.panel_vars.items():

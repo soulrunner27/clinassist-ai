@@ -11,6 +11,7 @@ import customtkinter as ctk
 
 from src.config import CLINICAL_DISCLAIMER
 from src.core.deidentifier import DeidentificationResult
+from src.core.worker import STREAM_RESTART
 from src.ui.feedback import tooltip
 from src.ui.keyboard import enable_readonly_keys
 from src.ui.theme import ThemeConfig as T
@@ -43,7 +44,9 @@ class TabStrip(ctk.CTkFrame):
     def add(self, name: str) -> ctk.CTkFrame:
         """Add a tab and return its content frame."""
         col = len(self.tabs)
+        # Width from the label (not CTk's fixed 140 px), so long names are never clipped.
         btn = ctk.CTkButton(self.bar, text=name, height=30, corner_radius=T.CONTROL_RADIUS,
+                            width=9 * len(name) + 30,
                             font=T.font_body(), command=lambda n=name: self.select(n),
                             fg_color="transparent", hover_color=T.color("border"),
                             text_color=T.color("text_primary"))
@@ -349,6 +352,12 @@ class OutputPanel(ctk.CTkFrame):
 
     def append(self, chunk: str) -> None:
         """Append a streamed chunk (the list view refreshes a few times a second)."""
+        if chunk == STREAM_RESTART:  # the answer was cut off and is being redone
+            self._full = ""
+            self._chars = 0
+            self._render()
+            self.set_status("Answer was cut off — regenerating…", "status_warn")
+            return
         self._full += chunk
         if self.showing_list():
             if self._render_job is None:

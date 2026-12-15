@@ -45,6 +45,8 @@ class ExtractedDocument:
     text: str = ""
     images_b64: list[str] = field(default_factory=list)
     error: str | None = None
+    # Values read from the report (``ParsedReport.to_dict()``), filled in by the controller.
+    lab_report: dict[str, Any] | None = None
 
     @property
     def ok(self) -> bool:
@@ -56,6 +58,7 @@ class ExtractedDocument:
         meta = asdict(self)
         meta.pop("images_b64")
         meta.pop("text")
+        meta.pop("lab_report")
         meta["image_count"] = len(self.images_b64)
         meta["char_count"] = len(self.text)
         return meta
@@ -69,13 +72,18 @@ class AttachmentBatch:
 
     @property
     def combined_text(self) -> str:
-        """Concatenated text of all successful documents with file headers."""
-        parts = [
-            f"=== {d.filename} ({d.page_count} page{'s' if d.page_count != 1 else ''}) ===\n"
-            f"{d.text.strip()}"
-            for d in self.documents
-            if d.ok and d.text.strip()
-        ]
+        """Concatenated text of all successful documents, one neutral header each.
+
+        Headers say "Report 1 · PDF · 2 pages · dated 12-12-2026", never the file name:
+        lab file names often contain the patient's name, and this text goes to the AI.
+        """
+        parts = []
+        for i, d in enumerate((d for d in self.documents if d.ok and d.text.strip()), start=1):
+            pages = f"{d.page_count} page{'s' if d.page_count != 1 else ''}"
+            iso = str((d.lab_report or {}).get("report_date") or "")
+            dated = f" · dated {iso[8:10]}-{iso[5:7]}-{iso[:4]}" if len(iso) == 10 else ""
+            kind = "PDF" if d.file_type == "pdf" else "photo (transcribed)"
+            parts.append(f"=== Report {i} · {kind} · {pages}{dated} ===\n{d.text.strip()}")
         return "\n\n".join(parts)
 
     @property

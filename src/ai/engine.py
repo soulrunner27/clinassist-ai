@@ -17,8 +17,36 @@ from src.ai.prompts import (
 )
 from src.config import BACKEND_CLOUD, AppConfig
 from src.core.deidentifier import DeidentificationResult, deidentify
+from src.core.worker import STREAM_RESTART
 
 logger = logging.getLogger(__name__)
+
+TRUNCATED_NOTE = (
+    "\n\n**[⚠ This answer was cut off before the end — it may be missing sections, "
+    "including the final diagnosis. Remove unneeded attachments or run the step again.]**"
+)
+CUT_OFF_REASONS = ("length", "incomplete")
+# Room for the model's hidden reasoning plus the answer, on top of the prompt.
+ANSWER_TOKEN_RESERVE = 6144
+CHARS_PER_TOKEN = 3.0  # conservative for clinical text with numbers and abbreviations
+TOKENS_PER_IMAGE = 300
+# Cap on reasoning + answer. A normal Step 1/2 uses about 2,000 tokens; a runaway
+# reasoning loop is cut here (about a minute) and the answer is redone without it.
+MAX_ANSWER_TOKENS = 5120
+
+
+def context_size(system_prompt: str, user_prompt: str, image_count: int = 0) -> int:
+    """Return an Ollama context window big enough for this prompt plus the answer.
+
+    Uses 8192 tokens for ordinary cases and 16384 / 32768 only for long reports, so
+    the model is not reloaded with a bigger (slower, more memory) window every time.
+    """
+    need = ((len(system_prompt) + len(user_prompt)) / CHARS_PER_TOKEN
+            + image_count * TOKENS_PER_IMAGE + ANSWER_TOKEN_RESERVE)
+    for size in (8192, 16384):
+        if need <= size:
+            return size
+    return 32768
 
 CLOUD_IMAGES_WITHHELD_NOTE = (
     "\n\n[{n} report image(s) were withheld from the cloud request for privacy; "
@@ -88,19 +116,25 @@ class AIEngine:
                 doctor_confirmed=cloud_confirmed, cancel_event=cancel_event,
             )
         else:
-            got_text = yield from self._stream_local(
+            got_text, reason = yield from self._stream_local(
                 system_prompt, user_prompt, images, cancel_event, think=None)
-            if not got_text:
-                # The model's hidden reasoning occasionally runs on and leaves the
-                # answer empty: retry once with reasoning off rather than show a blank.
-                logger.warning("Empty answer from local model; retrying without thinking")
-                got_text = yield from self._stream_local(
+            if not got_text or reason in CUT_OFF_REASONS:
+                # The model's hidden reasoning occasionally runs on and fills the context,
+                # leaving the answer empty or cut off mid-way (a cut-off Step 2 once hid a
+                # positive malaria smear). Redo it once with reasoning off.
+                logger.warning("Local answer %s; regenerating without thinking",
+                               "cut off" if got_text else "empty")
+                if got_text:
+                    yield STREAM_RESTART
+                got_text, reason = yield from self._stream_local(
                     system_prompt, user_prompt, images, cancel_event, think=False)
             if not got_text:
                 raise OllamaError(
                     "The AI returned an empty answer twice. Please run the step again; "
                     "if it keeps happening, restart Ollama."
                 )
+            if reason in CUT_OFF_REASONS:
+                yield TRUNCATED_NOTE
         yield DISCLAIMER_FOOTER
 
     def _stream_local(
@@ -110,16 +144,22 @@ class AIEngine:
         images: list[str] | None,
         cancel_event: threading.Event | None,
         think: bool | None,
-    ) -> Generator[str, None, bool]:
-        """Stream from Ollama; return True if any non-blank text was produced."""
+    ) -> Generator[str, None, tuple[bool, str]]:
+        """Stream from Ollama; return ``(any non-blank text, done_reason)``."""
         got_text = False
-        for chunk in self.ollama.stream_generate(
+        stream = self.ollama.stream_generate(
             system_prompt, user_prompt, images=images or None,
             model=self.config.ollama_model, cancel_event=cancel_event, think=think,
-        ):
+            num_ctx=context_size(system_prompt, user_prompt, len(images or [])),
+            num_predict=MAX_ANSWER_TOKENS,
+        )
+        while True:
+            try:
+                chunk = next(stream)
+            except StopIteration as stop:
+                return got_text, str(stop.value or "")
             got_text = got_text or bool(chunk.strip())
             yield chunk
-        return got_text
 
     def stream_step1(
         self,
@@ -148,6 +188,27 @@ class AIEngine:
             IMPORT_SYSTEM_PROMPT, build_import_prompt(page_text), images=images or None,
             model=self.config.ollama_model, cancel_event=cancel_event, temperature=0.0,
             think=False,  # transcription needs no reasoning; thinking left content empty
+        ))
+        return "".join(parts)
+
+    def read_lab_report(
+        self,
+        images: list[str],
+        page_text: str = "",
+        cancel_event: threading.Event | None = None,
+    ) -> str:
+        """Transcribe a photographed / scanned lab report into "Test : value unit" lines.
+
+        Always uses the LOCAL Ollama model: report photos are never sent to the cloud,
+        whatever backend is selected for Step 1 / Step 2.
+        """
+        from src.core.report_reader import TRANSCRIBE_SYSTEM_PROMPT, build_transcribe_prompt
+
+        user = build_transcribe_prompt(page_text)
+        parts = list(self.ollama.stream_generate(
+            TRANSCRIBE_SYSTEM_PROMPT, user, images=images or None,
+            model=self.config.ollama_model, cancel_event=cancel_event, temperature=0.0,
+            think=False, num_ctx=context_size(TRANSCRIBE_SYSTEM_PROMPT, user, len(images)),
         ))
         return "".join(parts)
 
